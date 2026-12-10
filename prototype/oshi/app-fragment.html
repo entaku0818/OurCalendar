@@ -1,0 +1,153 @@
+<div id="oshi-app" aria-label="推しごよみ 試作アプリ">
+<style>
+#oshi-app{--oc-bg:light-dark(#f7f7fb,#171622);--oc-panel:light-dark(#fff,#232131);--oc-ink:light-dark(#292638,#f2eef9);--oc-muted:light-dark(#6f687d,#bab1cd);--oc-line:light-dark(#e8e4ef,#41394f);--oc-brand:light-dark(#704bd1,#bfa3ff);--oc-soft:light-dark(#eee8fc,#38294f);--oc-on:light-dark(#fff,#271a40);--oc-warm:light-dark(#a35d30,#efba89);color:var(--oc-ink);background:var(--oc-bg);border-radius:20px;overflow:hidden;font:15px/1.65 -apple-system,BlinkMacSystemFont,'Noto Sans JP',sans-serif;isolation:isolate}
+#oshi-app *{box-sizing:border-box}#oshi-app h1,#oshi-app h2,#oshi-app h3,#oshi-app p{margin:0}#oshi-app h1{font-size:27px;line-height:1.4;font-weight:600;letter-spacing:-.8px}#oshi-app h2{font-size:20px;font-weight:600}#oshi-app h3{font-size:16px;font-weight:600}#oshi-app button,#oshi-app input,#oshi-app textarea,#oshi-app select{font:inherit;color:inherit}#oshi-app button{border:1px solid var(--oc-line);background:var(--oc-panel);border-radius:10px;padding:9px 13px;min-height:40px}#oshi-app button:hover{background:var(--oc-soft)}#oshi-app button:disabled{opacity:.5}#oshi-app .primary,#oshi-app button[aria-pressed=true]{background:var(--oc-brand);color:var(--oc-on);border-color:transparent}#oshi-app .quiet{background:transparent;border-color:transparent;color:var(--oc-muted)}#oshi-app .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}#oshi-app .between{justify-content:space-between}#oshi-app .muted{color:var(--oc-muted);font-size:13px}#oshi-app .tag{display:inline-flex;align-items:center;gap:5px;background:var(--oc-soft);color:var(--oc-brand);padding:3px 9px;border-radius:6px;font-size:12px}#oshi-app .pending{color:var(--oc-warm);background:light-dark(#fff0df,#493724)}#oshi-app .topbar{padding:22px 26px 16px;display:flex;gap:20px;align-items:center;flex-wrap:wrap;background:var(--oc-panel);border-bottom:1px solid var(--oc-line)}#oshi-app .brand{font-size:21px;font-weight:650;letter-spacing:-1px;margin-right:auto}#oshi-app .brand span{color:var(--oc-brand)}#oshi-app .topnav{display:flex;gap:6px;flex-wrap:wrap}#oshi-app .topnav button{padding:7px 11px;border:0}#oshi-app .notice{padding:9px 26px;color:var(--oc-muted);background:var(--oc-soft);font-size:12px}#oshi-app #os-content{padding:26px}#oshi-app .stack{display:flex;flex-direction:column;gap:18px}#oshi-app .hero{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:22px}#oshi-app .cover{width:66px;height:66px;border-radius:18px;background:var(--oc-soft);color:var(--oc-brand);display:grid;place-items:center;font-size:28px;flex-shrink:0;font-weight:500}#oshi-app .hero-text{flex:1;min-width:180px;overflow-wrap:anywhere}#oshi-app .eyebrow{font-size:11px;letter-spacing:1.5px;color:var(--oc-brand);margin-bottom:6px}#oshi-app .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}#oshi-app .split{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(250px,1fr);gap:24px}#oshi-app .panel{padding:20px;background:var(--oc-panel);border:1px solid var(--oc-line);border-radius:16px;min-width:0}#oshi-app .month-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:16px}#oshi-app .month-head button{padding:5px 10px}#oshi-app .month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}#oshi-app .weekday{text-align:center;font-size:12px;color:var(--oc-muted);padding-bottom:8px}#oshi-app .month .day{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:6px;min-height:70px;border:0;border-radius:8px;background:transparent;gap:4px;min-width:0}#oshi-app .month .day:hover{background:var(--oc-soft)}#oshi-app .month .day[aria-pressed=true]{background:var(--oc-soft);color:var(--oc-ink);box-shadow:inset 0 0 0 2px var(--oc-brand)}#oshi-app .outside{opacity:.35}#oshi-app .daynum{font-size:13px}#oshi-app .mini-event{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;color:var(--oc-brand);background:var(--oc-soft);padding:2px 4px;border-radius:4px}#oshi-app .event{display:flex;gap:12px;padding:14px 0;border-bottom:1px solid var(--oc-line);align-items:flex-start;min-width:0}#oshi-app .event button{flex:1;text-align:left;border:0;padding:0;min-height:40px;background:transparent;min-width:0}#oshi-app .event-time{font-size:13px;min-width:42px;color:var(--oc-brand);padding-top:2px}#oshi-app .event strong{font-weight:500;display:block;overflow-wrap:anywhere}#oshi-app .event .muted{display:block;margin-top:4px}#oshi-app .empty{padding:22px 0;color:var(--oc-muted);font-size:14px}#oshi-app .section-top{margin-bottom:12px}#oshi-app input:not([type=checkbox]),#oshi-app textarea,#oshi-app select{width:100%;background:var(--oc-bg);border:1px solid var(--oc-line);border-radius:9px;padding:10px;min-width:0}#oshi-app label{display:block;font-size:13px;color:var(--oc-muted)}#oshi-app label input,#oshi-app label textarea,#oshi-app label select{display:block;margin-top:5px}#oshi-app label.check{display:flex;gap:8px;align-items:center}#oshi-app label.check input{margin:0;accent-color:var(--oc-brand)}#oshi-app .fieldgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#oshi-app .editor{margin-top:18px;padding-top:18px;border-top:1px solid var(--oc-line)}#oshi-app .editor form{display:flex;flex-direction:column;gap:12px}#oshi-app .bubble{padding:12px;background:var(--oc-soft);border-radius:10px;font-size:13px;margin-bottom:12px;white-space:pre-wrap}#oshi-app .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}#oshi-app .calendar-card{display:flex;flex-direction:column;gap:14px;padding:22px;border-radius:16px;background:var(--oc-panel);border:1px solid var(--oc-line);text-align:left;min-width:0}#oshi-app .calendar-card .cover{width:46px;height:46px;border-radius:13px;font-size:22px}#oshi-app .calendar-card h3{font-size:19px}#oshi-app .calendar-card p{color:var(--oc-muted);font-size:14px;overflow-wrap:anywhere}#oshi-app .metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}#oshi-app .metric{padding:18px;border-radius:14px;background:var(--oc-panel);border:1px solid var(--oc-line)}#oshi-app .metric strong{display:block;font-size:32px;font-weight:500;letter-spacing:-1px;margin-top:4px}#oshi-app .person{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--oc-line)}#oshi-app .avatar{width:35px;height:35px;display:grid;place-items:center;border-radius:50%;background:var(--oc-soft);color:var(--oc-brand)}#oshi-app .preview-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 18px;background:var(--oc-soft);border-radius:12px;margin-bottom:20px}#oshi-app .preview-bar select{width:auto;max-width:100%}#oshi-app .event-detail{padding:18px;margin:14px 0;background:var(--oc-soft);border-radius:12px;overflow-wrap:anywhere}#oshi-app .event-detail p{margin-top:10px}#oshi-app a{color:var(--oc-brand)}#oshi-app #os-toast{font-size:13px;min-height:22px;color:var(--oc-brand);padding:0 26px 16px;overflow-wrap:anywhere}#oshi-app .public-state{font-size:12px;color:var(--oc-muted)}#oshi-app .danger{color:light-dark(#ae3045,#ff9aac)}#oshi-app [hidden]{display:none}@media(max-width:700px){#oshi-app .split{grid-template-columns:1fr}#oshi-app #os-content{padding:18px}#oshi-app .topbar{padding:18px;gap:12px}#oshi-app .notice{padding:8px 18px}#oshi-app .cards{grid-template-columns:1fr}#oshi-app .metrics{gap:6px}#oshi-app .metric{padding:12px}#oshi-app .metric strong{font-size:26px}#oshi-app h1{font-size:23px}#oshi-app .month .day{min-height:57px;padding:4px 2px}#oshi-app .mini-event{font-size:10px}#oshi-app .panel{padding:15px}#oshi-app .hero{gap:12px}#oshi-app .topnav button{font-size:13px}#oshi-app .fieldgrid{grid-template-columns:1fr}}@media(pointer:coarse){#oshi-app button{min-height:44px}#oshi-app input,#oshi-app textarea,#oshi-app select{font-size:16px}}
+</style>
+<header class="topbar"><div class="brand"><span>推し</span>ごよみ<span class="muted"> / OurCalendar</span></div><nav class="topnav" aria-label="メインメニュー"><button type="button" data-nav="discover">見つける</button><button type="button" data-nav="mine">マイカレンダー</button><button type="button" data-nav="create" class="primary">＋ 作る</button></nav></header>
+<div class="notice">操作できる試作 · 公開・フォロー・集計はこの画面内のみ · 初期予定・人物は架空のサンプル</div>
+<div id="os-content"></div><div id="os-toast" role="status" aria-live="polite"></div>
+<script>
+(()=>{
+const root=document.getElementById('oshi-app'),content=root.querySelector('#os-content');
+const q=s=>root.querySelector(s);
+const uid=()=>`${Date.now().toString(36)}${Math.random().toString(36).slice(2,7)}`;
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today=new Date(),todayKey=iso(today),anchor=new Date(today.getFullYear(),today.getMonth(),1);
+const dateAfter=n=>{const d=new Date(today);d.setDate(d.getDate()+n);return iso(d);};
+const sampleEvents=()=>[{id:'s1',title:'LUMI · 週末ラジオ',day:dateAfter(0),time:'22:00',type:'ラジオ',status:'confirmed',source:''},{id:'s2',title:'新曲リリース記念配信',day:dateAfter(3),time:'20:00',type:'配信',status:'confirmed',source:''},{id:'s3',title:'WINTER LIVE / 東京',day:dateAfter(6),time:'18:30',type:'ライブ',status:'confirmed',source:''},{id:'s4',title:'雑誌インタビュー掲載',day:dateAfter(9),time:'',type:'雑誌',status:'confirmed',source:''},{id:'s5',title:'年末スペシャル出演？',day:'',time:'',type:'テレビ',status:'tentative',source:''}];
+function fresh(){return {v:1,calendars:[{id:'lumi',name:'LUMIを追いかける日々',description:'ライブも配信も、見逃したくない瞬間をひとつに。ファンがまとめる非公式カレンダー。',owner:true,creator:'あなた',symbol:'L',published:false,includeTentative:false,events:sampleEvents(),followers:[],visits:[],details:[],exports:[]},{id:'sora',name:'SORA / 配信・出演まとめ',description:'配信、ラジオ、出演情報をゆるく更新しています。',owner:false,creator:'あおい（サンプル）',symbol:'S',published:true,includeTentative:false,events:[{id:'so1',title:'SORAのおやすみ配信',day:dateAfter(1),time:'21:00',type:'配信',status:'confirmed',source:''},{id:'so2',title:'公開収録イベント',day:dateAfter(5),time:'14:00',type:'イベント',status:'confirmed',source:''}],followers:[],visits:[],details:[],exports:[]}]};}
+const restored=window.openai?.widgetState?.privateContent;
+let state=restored?.v===1&&Array.isArray(restored.calendars)&&restored.calendars.length?restored:fresh();
+let view='calendar',active='lumi',visitor=false,viewer='guest',month=anchor,selectedDay=todayKey,draft=null,detail=null,publishPanel=false,period=7;
+const identities={guest:{id:'guest',name:'匿名ゲスト'},aoi:{id:'aoi',name:'あおい（デモ）'},rin:{id:'rin',name:'りん（デモ）'}};
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;}
+function add(parent,...children){parent.append(...children);return parent;}
+function button(text,fn,cls=''){const b=el('button',text,`cursor-interaction ${cls}`);b.type='button';b.onclick=fn;return b;}
+function row(...children){return add(el('div',undefined,'row'),...children);}
+function note(text){return el('p',text,'muted');}
+function toast(text){q('#os-toast').textContent=text;}
+function current(){return state.calendars.find(c=>c.id===active)||state.calendars[0];}
+function persist(){const snapshot=JSON.parse(JSON.stringify(state));const payload={modelContent:{prototype:'推しごよみ',calendars:snapshot.calendars.map(c=>({name:c.name,published:c.published,events:c.events.length,followers:c.followers.length})),view},privateContent:snapshot};if(JSON.stringify(payload).length>15000){toast('試作の保存容量に達しました。今の画面では操作できますが、再表示時に復元できない場合があります。');return;}window.openai?.setWidgetState?.(payload)?.catch(()=>{});}
+function logVisit(){const c=current();if(!visitor||!c.published)return;c.visits.push({u:viewer,t:Date.now()});c.visits=c.visits.slice(-80);persist();}
+function visibleEvents(c){return c.events.filter(e=>!visitor||e.status==='confirmed'||c.includeTentative);}
+function goCalendar(c,isVisitor=false){active=c.id;visitor=isVisitor;view='calendar';draft=null;detail=null;publishPanel=false;month=new Date(anchor);selectedDay=todayKey;if(isVisitor)logVisit();render();}
+function navigate(next){visitor=false;draft=null;detail=null;publishPanel=false;view=next;render();}
+for(const b of root.querySelectorAll('[data-nav]'))b.onclick=()=>navigate(b.dataset.nav);
+function header(label,title,description){const h=el('div',undefined,'stack');h.style.marginBottom='22px';add(h,el('div',label,'eyebrow'),el('h1',title));if(description)h.append(note(description));content.append(h);}
+function listing(mine){header(mine?'MY CALENDARS':'DISCOVER',mine?'推しをまとめる、あなたの場所。':'好きな人の、次の予定を。',mine?'作ったカレンダーとフォロー中のカレンダー。':'ファンがつくる公開カレンダー。ログインなしで見られる公開ページのイメージです。');const cards=el('div',undefined,'cards');
+ const calendars=state.calendars.filter(c=>mine?(c.owner||c.followers.some(f=>f.id==='aoi')):c.published);
+ if(!calendars.length)cards.append(note('まだカレンダーがありません。最初のひとつを作ってみましょう。'));
+ for(const c of calendars){const tile=el('article',undefined,'calendar-card');add(tile,row(el('div',c.symbol,'cover'),el('span',c.owner?(c.published?'公開中（試作）':'下書き'):'公開カレンダー','tag')),el('h3',c.name),el('p',c.description),note(`作成：${c.creator} · 予定 ${c.events.filter(e=>e.status==='confirmed').length}件`),button(c.owner?'管理する':'カレンダーを見る',()=>goCalendar(c,!c.owner),c.owner?'primary':''));cards.append(tile);}
+ content.append(cards);if(mine)content.append(button('新しい推しカレンダーを作る',()=>navigate('create'),'quiet'));
+}
+function labeled(label,input){const l=el('label',label);l.append(input);return l;}
+function input(type,value='',max=200){const i=document.createElement('input');i.type=type;i.value=value;i.maxLength=max;return i;}
+function createCalendar(){header('CREATE','その推しの予定、まとめよう。','まず名前をつけて、下書きから。予定はあとで会話で追加できます。');const form=el('form',undefined,'panel stack'),name=input('text'),description=document.createElement('textarea');description.rows=3;description.maxLength=350;name.required=true;name.placeholder='例：LUMI 出演・ライブカレンダー';description.placeholder='どんな予定をまとめる？';add(form,labeled('カレンダーの名前',name),labeled('紹介文',description));const submit=el('button','下書きを作る','primary cursor-interaction');submit.type='submit';form.append(submit);form.onsubmit=e=>{e.preventDefault();if(!name.value.trim()){name.setCustomValidity('名前を入力してください');name.reportValidity();return;}if(state.calendars.filter(c=>c.owner).length>=5){toast('試作では5個まで作成できます。');return;}const c={id:uid(),name:name.value.trim(),description:description.value.trim(),owner:true,creator:'あなた',symbol:name.value.trim().slice(0,1),published:false,includeTentative:false,events:[],followers:[],visits:[],details:[],exports:[]};state.calendars.push(c);persist();goCalendar(c);toast('下書きを作りました。予定を追加してみましょう。');};name.oninput=()=>name.setCustomValidity('');content.append(form);}
+function visitorBar(c){const bar=el('div',undefined,'preview-bar');const select=document.createElement('select');select.setAttribute('aria-label','デモ閲覧者');for(const [key,p]of Object.entries(identities)){const option=el('option',p.name);option.value=key;option.selected=viewer===key;select.append(option);}select.onchange=()=>{viewer=select.value;logVisit();render();};add(bar,el('span','閲覧者として体験','tag'),select);if(c.owner)bar.append(button('作成者に戻る',()=>{visitor=false;detail=null;render();}));content.append(bar);}
+function publicActions(c,hero){const followed=c.followers.some(f=>f.id===viewer);const followArea=el('div',undefined,'stack');followArea.style.gap='8px';const show=input('checkbox');show.checked=c.followers.find(f=>f.id===viewer)?.showName||false;
+ const f=button(followed?'フォロー中':'フォローする',()=>{if(viewer==='guest'){toast('フォローするには、上の閲覧者を「あおい」か「りん」に切り替えてください（デモログイン）。');return;}if(followed)c.followers=c.followers.filter(p=>p.id!==viewer);else c.followers.push({id:viewer,name:identities[viewer].name,showName:show.checked});persist();render();toast(followed?'フォローを解除しました。':'フォローしました。更新を追いかけるカレンダーに追加されます。');},'primary');followArea.append(f);
+ if(!followed){const check=labeled('名前を作成者に表示する',show);check.className='check';followArea.append(check);}add(hero,followArea);
+}
+function calendar(){const c=current();if(visitor&&!c.published){visitor=false;toast('このカレンダーはまだ下書きです。');}
+ if(visitor)visitorBar(c);
+ const hero=el('section',undefined,'hero'),text=el('div',undefined,'hero-text');add(text,el('div',c.owner&&!visitor?'YOUR OSHI CALENDAR':'FAN-MADE CALENDAR','eyebrow'),el('h1',c.name),note(c.description||'推しの予定をここに。'),note(`作成：${c.creator} · 非公式 · ${c.followers.length}人がフォロー`));add(hero,el('div',c.symbol,'cover'),text);
+ if(c.owner&&!visitor){const tools=el('div',undefined,'toolbar');tools.append(button(c.published?'公開設定':'公開する',()=>{publishPanel=!publishPanel;render();},'primary'),button('利用状況',()=>{view='analytics';render();}));text.append(tools);}else publicActions(c,hero);
+ content.append(hero);
+ if(c.owner&&!visitor){const tools=row(el('span',c.published?'公開中（試作内）':'下書き · 自分だけに表示','public-state'));if(c.published)tools.append(button('公開ページを体験',()=>goCalendar(c,true),'quiet'),button('共有プレビュー',()=>{sharePreview(c);},'quiet'));content.append(tools);}
+ if(publishPanel)publishSettings(c);
+ const split=el('div',undefined,'split'),left=el('section',undefined,'panel'),right=el('section',undefined,'panel');
+ const monthHead=el('div',undefined,'month-head');add(monthHead,button('前月',()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);selectedDay=iso(month);render();}),el('h2',month.toLocaleDateString('ja-JP',{year:'numeric',month:'long'})),button('次月',()=>{month=new Date(month.getFullYear(),month.getMonth()+1,1);selectedDay=iso(month);render();}));left.append(monthHead);
+ const grid=el('div',undefined,'month');grid.setAttribute('role','group');grid.setAttribute('aria-label','予定カレンダー');for(const w of ['日','月','火','水','木','金','土'])grid.append(el('div',w,'weekday'));
+ const start=new Date(month);start.setDate(1-start.getDay());const events=visibleEvents(c);
+ for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const key=iso(d),dayEvents=events.filter(e=>e.day===key);const b=button('',()=>{selectedDay=key;detail=null;render();},`day ${d.getMonth()!==month.getMonth()?'outside':''}`);b.setAttribute('aria-pressed',String(selectedDay===key));b.setAttribute('aria-label',`${key} 予定${dayEvents.length}件`);b.append(el('span',String(d.getDate()),'daynum'));for(const e of dayEvents.slice(0,2)){const tag=el('span',e.title,'mini-event');tag.setAttribute('data-tooltip',e.title);b.append(tag);}if(dayEvents.length>2)b.append(el('span',`ほか${dayEvents.length-2}件`,'muted'));grid.append(b);}left.append(grid);left.append(note(visitor?'公開されている予定だけを表示しています。':'日付を選ぶと予定を表示します。未確定の情報も保存できます。'));
+ const dateTitle=new Date(`${selectedDay}T00:00:00`).toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'short'});right.append(el('h2',dateTitle,'section-top'));
+ const dayEvents=events.filter(e=>e.day===selectedDay).sort((a,b)=>a.time.localeCompare(b.time));if(!dayEvents.length)right.append(el('p','この日の予定はまだありません。','empty'));
+ for(const e of dayEvents)right.append(eventRow(e,c));
+ if(detail){const event=c.events.find(e=>e.id===detail);if(event)right.append(eventDetail(event,c));}
+ const undated=events.filter(e=>!e.day);if(undated.length){const group=el('section',undefined,'editor');add(group,el('h3','日付が決まっていない予定'),note('決まったら、そのままカレンダーへ。'));for(const e of undated)group.append(eventRow(e,c));right.append(group);}
+ if(c.owner&&!visitor)right.append(composer(c));
+ else {const foot=el('div',undefined,'editor');add(foot,el('h3','いつものカレンダーでも'),note('試作では追加操作だけを記録します。実際の購読・同期はまだ行いません。'),row(button('Googleで使う',()=>externalIntent(c,'Google')),button('Appleで使う',()=>externalIntent(c,'Apple'))));right.append(foot);}
+ add(split,left,right);content.append(split);
+}
+function sharePreview(c){
+ const box=el('section',undefined,'panel stack');box.style.margin='16px 0';
+ add(box,el('div','SHARE PREVIEW','eyebrow'),el('h2',c.name),note(c.description),note(`公開予定 ${c.events.filter(e=>e.status==='confirmed'||c.includeTentative).length}件 · 作成 ${c.creator}`),note('共有リンクの見え方を確認する試作です。本物の公開URLはまだ発行していません。'),row(button('公開ページを開く',()=>goCalendar(c,true),'primary'),button('閉じる',()=>box.remove())));content.prepend(box);
+}
+function publishSettings(c){const panel=el('section',undefined,'panel stack');panel.style.margin='16px 0';add(panel,el('h3',c.published?'公開設定':'公開前にチェック'),note('本番では誰でも見られる公開ページになります。今はこの試作の「見つける」に表示されます。'));
+ const checkbox=input('checkbox');checkbox.checked=c.includeTentative;const check=labeled('未確定の予定も公開する（「未確定」と表示）',checkbox);check.className='check';panel.append(check);
+ const confirmed=c.events.filter(e=>e.status==='confirmed').length,tentative=c.events.length-confirmed;panel.append(note(`確定 ${confirmed}件 / 未確定 ${tentative}件。未確定の情報は初期設定では公開しません。`));
+ panel.append(row(button(c.published?'設定を保存':'公開して体験する',()=>{c.published=true;c.includeTentative=checkbox.checked;publishPanel=false;persist();render();toast('試作内で公開しました。「公開ページを体験」で閲覧者側を試せます。');},'primary'),button('閉じる',()=>{publishPanel=false;render();})));
+ if(c.published)panel.append(button('下書きに戻す',()=>{c.published=false;publishPanel=false;persist();render();toast('下書きに戻しました。公開一覧からも外れます。');},'quiet'));
+ content.append(panel);
+}
+function eventRow(e,c){const r=el('div',undefined,'event');r.append(el('span',e.time||(e.day?'終日':'未定'),'event-time'));const b=button('',()=>{detail=e.id;if(visitor){c.details.push({e:e.id,t:Date.now()});c.details=c.details.slice(-60);persist();}render();});add(b,el('strong',e.title),el('span',`${e.type} ${e.status==='tentative'?' · 未確定':''}`,'muted'));r.append(b);return r;}
+function eventDetail(e,c){const box=el('div',undefined,'event-detail');add(box,el('h3',e.title),note(`${e.day||'日付未定'} ${e.time||'時刻未定'} · ${e.status==='confirmed'?'確定':'未確定'}`));if(e.source){const a=el('a','情報元を確認');a.href=e.source;a.target='_blank';a.rel='noopener noreferrer';box.append(a);}else box.append(note('情報元のリンクは未登録です。'));
+ if(c.owner&&!visitor)box.append(row(button('会話で続きを決める',()=>{draft={...e};detail=null;render();toast('この予定を選びました。入力欄に「明日15時」など続けてください。');}),button('編集',()=>{draft={...e};render();}),button('削除',()=>{draft={...e,confirmDelete:true};render();},'quiet danger')));
+ box.append(button('閉じる',()=>{detail=null;render();},'quiet'));return box;}
+// Conservative local parser: ambiguous input remains tentative for user review.
+function parse(text, now = new Date()) {
+  const value = text.normalize('NFKC');
+  let day = null, time = null;
+  const relative = value.match(/(今日|明日|明後日)/);
+  const explicit = value.match(/(?:(\d{4})年)?(\d{1,2})月(\d{1,2})日/);
+  if (relative) {
+    const d = new Date(now); d.setDate(d.getDate() + ({今日:0,明日:1,明後日:2}[relative[1]]));
+    day = localDate(d);
+  } else if (explicit) {
+    let year = Number(explicit[1] || now.getFullYear());
+    const month = Number(explicit[2]), date = Number(explicit[3]);
+    let d = new Date(year, month - 1, date);
+    if (!explicit[1] && d < new Date(now.getFullYear(), now.getMonth(), now.getDate())) d = new Date(++year, month - 1, date);
+    if (d.getFullYear() === year && d.getMonth() === month - 1 && d.getDate() === date) day = localDate(d);
+  }
+  const clock = value.match(/(午前|午後)?\s*(\d{1,2})(?:時(?:(\d{1,2})分|(半))?|:(\d{2}))/);
+  if (clock) {
+    let hour = Number(clock[2]); const minute = clock[4] ? 30 : Number(clock[3] || clock[5] || 0);
+    if (clock[1] && hour >= 1 && hour <= 12) hour = hour % 12 + (clock[1] === '午後' ? 12 : 0);
+    else if (clock[1]) hour = -1;
+    if (hour >= 0 && hour < 24 && minute >= 0 && minute < 60) time = `${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}`;
+  }
+  // Never infer a settled date from tentative, multiple-date, or recurring language.
+  const uncertain = /未定|未確定|たぶん|多分|かも|頃|ごろ|くらい|あたり|どちら|または|毎週|毎日|まで|から/.test(value) || (value.match(/今日|明日|明後日|\d{1,2}月\d{1,2}日/g) || []).length > 1;
+  let title = value.replace(relative?.[0] || /$^/, '').replace(explicit?.[0] || /$^/, '').replace(clock?.[0] || /$^/, '').replace(/^[\s、,に]+|[\s、,。]+$/g, '').trim();
+  return {title: title || value, day, time, uncertain};
+}
+function localDate(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function composer(c){const box=el('div',undefined,'editor');add(box,el('h3',draft?'この予定を、具体的に。':'予定を話して追加'),note(draft?`選択中：${draft.title}`:'例：「明日20時に新曲の配信」「年末にテレビ出演かも」'));
+ const form=el('form'),text=document.createElement('textarea');text.rows=2;text.maxLength=250;text.required=true;text.placeholder=draft?'例：明日20時に決まった':'推しの予定を入力…';text.setAttribute('aria-label','会話で予定を入力');
+ const submit=el('button',draft?'会話で内容を更新':'予定の候補を作る','primary cursor-interaction');submit.type='submit';add(form,text,row(submit));
+ form.onsubmit=ev=>{ev.preventDefault();const value=text.value.trim();if(!value)return;const parsed=parse(value);draft=draft?{...draft,day:parsed.day||draft.day,time:parsed.time||draft.time,status:parsed.uncertain?'tentative':draft.status}:{id:uid(),title:parsed.title,day:parsed.day||'',time:parsed.time||'',type:/配信/.test(value)?'配信':/ライブ/.test(value)?'ライブ':/テレビ/.test(value)?'テレビ':'その他',status:parsed.day&&!parsed.uncertain?'confirmed':'tentative',source:''};render();toast(parsed.uncertain?'まだ未確定の情報として残せます。内容を確認してください。':'予定の候補を読み取りました。名前・日時を確認して保存してください。');};box.append(form);
+ if(draft){if(draft.confirmDelete){const confirm=el('div',undefined,'event-detail');add(confirm,el('p',`「${draft.title}」を削除しますか？`),row(button('削除する',()=>{c.events=c.events.filter(e=>e.id!==draft.id);draft=null;detail=null;persist();render();toast('予定を削除しました。');},'danger'),button('キャンセル',()=>{draft=null;render();})));box.append(confirm);return box;}
+ const editor=el('form',undefined,'stack');editor.style.marginTop='14px';const title=input('text',draft.title),day=input('date',draft.day||''),time=input('time',draft.time||''),source=input('url',draft.source||'',500);title.required=true;source.placeholder='https://…';const type=document.createElement('select');for(const v of ['配信','ライブ','テレビ','ラジオ','雑誌','イベント','その他']){const option=el('option',v);option.selected=draft.type===v;type.append(option);}const fields=el('div',undefined,'fieldgrid');add(fields,labeled('日付（未定は空欄）',day),labeled('時刻（終日なら空欄）',time));
+ add(editor,labeled('予定の名前',title),fields,labeled('種類',type),labeled('公式発表などの情報元',source));const err=el('p',undefined,'danger');err.setAttribute('role','alert');editor.append(err);
+ function save(status){if(!editor.reportValidity())return;if(!title.value.trim()){err.textContent='予定の名前を入力してください。';return;}if(status==='confirmed'&&!day.value){err.textContent='確定するには日付を選んでください。時刻は空欄でも保存できます。';return;}if(source.value&&!/^https?:\/\//i.test(source.value)){err.textContent='情報元はhttpまたはhttpsのURLを入力してください。';return;}if(!c.events.some(e=>e.id===draft.id)&&c.events.length>=20){err.textContent='試作では1カレンダー20件まで保存できます。';return;}
+ const e={id:draft.id,title:title.value.trim(),day:day.value,time:time.value,type:type.value,status,source:source.value.trim()};c.events=c.events.some(x=>x.id===e.id)?c.events.map(x=>x.id===e.id?e:x):[...c.events,e];draft=null;detail=null;if(e.day){selectedDay=e.day;month=new Date(`${e.day.slice(0,7)}-01T00:00:00`);}persist();render();toast(status==='confirmed'?'カレンダーに予定を追加しました。':'未確定の予定として残しました。');}
+ add(editor,row(button('未確定で保存',()=>save('tentative')),button('確定して保存',()=>save('confirmed'),'primary'),button('キャンセル',()=>{draft=null;render();},'quiet')));editor.onsubmit=e=>e.preventDefault();box.append(editor);}
+ return box;
+}
+function externalIntent(c,provider){c.exports.push({p:provider,t:Date.now()});c.exports=c.exports.slice(-40);persist();toast(`${provider}への追加操作を記録しました（試作）。実際のカレンダー登録・購読はまだ行いません。`);}
+function analytics(){const c=current();if(!c.owner){view='mine';listing(true);return;}header('CREATOR INSIGHTS','どれくらい、届いている？',c.name);
+ content.append(row(button('カレンダーへ戻る',()=>{view='calendar';render();}),button('7日間',()=>{period=7;render();},period===7?'primary':''),button('30日間',()=>{period=30;render();},period===30?'primary':'')));
+ const since=Date.now()-period*86400000,visits=c.visits.filter(v=>v.t>=since),details=c.details.filter(v=>v.t>=since),exports=c.exports.filter(v=>v.t>=since),unique=new Set(visits.map(v=>v.u)).size;
+ const metrics=el('div',undefined,'metrics');for(const [label,value]of [['閲覧回数',visits.length],['閲覧人数',unique],['フォロワー',c.followers.length]]){const card=el('div',undefined,'metric');add(card,note(label),el('strong',String(value)));metrics.append(card);}content.append(metrics);
+ content.append(note(`この試作での操作を集計 · 作成者の閲覧は除外 · デモ閲覧者は同じIDを1人と数えます。保存上限は直近80閲覧です。`));
+ const split=el('div',undefined,'split'),ranking=el('section',undefined,'panel stack'),people=el('section',undefined,'panel stack');add(ranking,el('h2','注目された予定'),note('公開ページで予定の詳細を開いた回数'));
+ const ranked=c.events.map(e=>({...e,count:details.filter(d=>d.e===e.id).length})).filter(e=>e.count).sort((a,b)=>b.count-a.count);
+ if(!ranked.length)ranking.append(note('まだ詳細の閲覧はありません。公開ページで予定をタップしてみてください。'));
+ for(const e of ranked.slice(0,5)){const r=el('div',undefined,'row between');add(r,el('span',e.title),el('strong',`${e.count}回`));ranking.append(r);}
+ add(ranking,el('h3','外部カレンダーへの追加操作'),note(`Google ${exports.filter(e=>e.p==='Google').length}回 / Apple ${exports.filter(e=>e.p==='Apple').length}回`),note('ボタンを押した回数です。登録完了数や外部カレンダーでの閲覧回数ではありません。'));
+ add(people,el('h2','フォローしている人'),note('名前の表示に同意した人だけ表示'));
+ const publicPeople=c.followers.filter(f=>f.showName),privateCount=c.followers.length-publicPeople.length;
+ if(!c.followers.length)people.append(note('まだフォロワーはいません。閲覧者側でフォローを試せます。'));
+ for(const p of publicPeople){const r=el('div',undefined,'person');add(r,el('span',p.name[0],'avatar'),el('span',p.name));people.append(r);}if(privateCount)people.append(note(`名前非表示のフォロワー：${privateCount}人`));people.append(note('匿名の閲覧者の名前や、個人ごとの閲覧回数は表示しません。'));
+ add(split,ranking,people);content.append(split);
+ if(c.published)content.append(button('閲覧者として使ってみる',()=>goCalendar(c,true),'primary'));else content.append(button('カレンダーを公開して試す',()=>{view='calendar';publishPanel=true;render();},'primary'));
+}
+function render(){content.replaceChildren();for(const b of root.querySelectorAll('[data-nav]'))b.setAttribute('aria-pressed',String(b.dataset.nav===view||(b.dataset.nav==='mine'&&['calendar','analytics'].includes(view)&&current().owner&&!visitor)));
+ if(view==='discover')listing(false);else if(view==='mine')listing(true);else if(view==='create')createCalendar();else if(view==='analytics')analytics();else calendar();
+}
+window.addEventListener('openai:set_globals',e=>{const s=e.detail?.globals?.widgetState?.privateContent;if(s?.v===1&&Array.isArray(s.calendars)&&s.calendars.length){state=s;render();}});
+render();
+})();
+</script>
+</div>
