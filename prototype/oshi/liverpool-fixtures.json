@@ -1,0 +1,62 @@
+[
+  {
+    "id": "lfc-12",
+    "title": "リバプール vs リーズ（H）",
+    "day": "2026-12-13",
+    "time": "00:00",
+    "type": "プレミアリーグ",
+    "status": "confirmed",
+    "source": "https://www.liverpoolfc.com/en/matches/mens-team/liverpool-v-leeds-united-english-premier-league-20261212",
+    "venue": "アンフィールド",
+    "uk": "12/12 15:00 GMT",
+    "utc": "2026-12-12T15:00:00.000Z"
+  },
+  {
+    "id": "lfc-16",
+    "title": "リバプール vs ボーンマス（H）",
+    "day": "2026-12-17",
+    "time": "05:00",
+    "type": "カラバオカップ",
+    "status": "confirmed",
+    "source": "https://www.liverpoolfc.com/en/matches/mens-team/liverpool-v-bournemouth-english-league-cup-20261216",
+    "venue": "アンフィールド",
+    "uk": "12/16 20:00 GMT",
+    "utc": "2026-12-16T20:00:00.000Z"
+  },
+  {
+    "id": "lfc-19",
+    "title": "リバプール vs トッテナム（H）",
+    "day": "2026-12-20",
+    "time": "02:30",
+    "type": "プレミアリーグ",
+    "status": "confirmed",
+    "source": "https://www.liverpoolfc.com/en/matches/mens-team/liverpool-v-tottenham-hotspur-english-premier-league-20261219",
+    "venue": "アンフィールド",
+    "uk": "12/19 17:30 GMT",
+    "utc": "2026-12-19T17:30:00.000Z"
+  },
+  {
+    "id": "lfc-26",
+    "title": "ハル vs リバプール（A）",
+    "day": "2026-12-27",
+    "time": "02:30",
+    "type": "プレミアリーグ",
+    "status": "confirmed",
+    "source": "https://www.liverpoolfc.com/en/matches/mens-team/hull-city-v-liverpool-english-premier-league-20261226",
+    "venue": "MKMスタジアム",
+    "uk": "12/26 17:30 GMT",
+    "utc": "2026-12-26T17:30:00.000Z"
+  },
+  {
+    "id": "lfc-30",
+    "title": "アストン・ヴィラ vs リバプール（A）",
+    "day": "2026-12-31",
+    "time": "05:15",
+    "type": "プレミアリーグ",
+    "status": "confirmed",
+    "source": "https://www.liverpoolfc.com/en/matches/mens-team/aston-villa-v-liverpool-english-premier-league-20261230",
+    "venue": "ヴィラ・パーク",
+    "uk": "12/30 20:15 GMT",
+    "utc": "2026-12-30T20:15:00.000Z"
+  }
+]

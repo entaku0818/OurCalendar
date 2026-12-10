@@ -1,0 +1,16 @@
+const fs=require('node:fs'),path=require('node:path');
+const src=fs.readFileSync(path.join(__dirname,'app-fragment.html'),'utf8');
+const fixtures=JSON.parse(fs.readFileSync(path.join(__dirname,'liverpool-fixtures.json'),'utf8'));
+const calendar={id:'liverpool',name:'リバプールFC 観戦カレンダー',description:'Redsの試合を、日本時間で。2026年12月の公式日程をまとめた非公式ファンカレンダー。',owner:true,creator:'あなた',symbol:'LFC',published:true,includeTentative:false,events:[...fixtures,{id:'lfc-idea',title:'観戦会アイデア（試作用・日時相談中）',day:'',time:'',type:'イベント',status:'tentative',source:''}],followers:[],visits:[],details:[],exports:[]};
+let result=src.replaceAll('oshi-app','lfc-oshi-app').replaceAll('light-dark(#704bd1,#bfa3ff)','light-dark(#b51d35,#ff9fac)').replaceAll('light-dark(#eee8fc,#38294f)','light-dark(#fce9ec,#48242d)').replaceAll('light-dark(#fff,#271a40)','light-dark(#fff,#38151c)');
+result=result.replace('初期予定・人物は架空のサンプル','試合は公式日程参照 · 人物はデモ · 実際の公開・同期なし');
+result=result.replace(/function fresh\(\)\{return \{v:1,calendars:\[.*?\]\};\}/,`function fresh(){return {v:2,kind:'liverpool',calendars:[${JSON.stringify(calendar)}]};}`);
+result=result.replaceAll("restored?.v===1","restored?.v===2&&restored.kind==='liverpool'").replaceAll("s?.v===1","s?.v===2&&s.kind==='liverpool'");
+result=result.replace("active='lumi',visitor=false","active='liverpool',visitor=true");
+result=result.replace('month=anchor,selectedDay=todayKey','month=new Date(2026,11,1),selectedDay=\'2026-12-13\'');
+result=result.replace("month=new Date(anchor);selectedDay=todayKey;", "const first=c.events.find(e=>e.day);month=first?new Date(`${first.day.slice(0,7)}-01T00:00:00`):new Date(anchor);selectedDay=first?.day||todayKey;");
+result=result.replace("content.append(hero);",`content.append(hero);if(c.id==='liverpool'){const info=note('時刻は日本時間（JST） · 2026/12/10確認 · 日程変更の可能性あり · 自動更新なし');const link=el('a','公式日程');link.href='https://www.liverpoolfc.com/matches/mens-team/fixtures';link.target='_blank';link.rel='noopener noreferrer';info.append(document.createTextNode(' · '),link);content.append(info);}`);
+result=result.replace("if(e.source){const a=el('a','情報元を確認');", "if(e.venue)box.append(note(`会場：${e.venue}`));if(e.uk)box.append(note(`英国時間：${e.uk} / カレンダーは日本時間`));if(e.source){const a=el('a','情報元を確認');");
+fs.writeFileSync(path.join(__dirname,'liverpool-fragment.html'),result);
+const index=fs.readFileSync(path.join(__dirname,'index.html'),'utf8');const header=index.slice(0,index.indexOf('<div id="oshi-app"')).replaceAll('ourcalendar-oshi-v1','ourcalendar-liverpool-v1').replace('<title>推しごよみ — OurCalendar</title>','<title>リバプールFC 観戦カレンダー — 推しごよみ</title>');
+fs.writeFileSync(path.join(__dirname,'liverpool.html'),header+result+'\n</main></body></html>\n');

@@ -44,3 +44,11 @@ http://127.0.0.1:8765/oshi/ を開く。静的ブラウザアプリ。
 
 既存frontend依存のjsdomで4シナリオ成功：公開→閲覧→同意付きフォロー→利用状況、作成→未確定保存→会話で確定→復元、匿名・名前非表示・非公開化、URL検証・HTML文字列の無害化。
 実Chromeの見た目とタッチ操作は未検証。チャット内の保存APIはホスト依存。
+
+## リバプールFCでの検証版
+
+`liverpool.html` / 会話内 `liverpool-calendar.html`。初期状態を公開カレンダーの閲覧者側に変更し、フォローして利用状況まで体験できる。
+`node prototype/oshi/build.cjs` → `node prototype/oshi/build-liverpool.cjs` で生成。公式日程のUTC日時をAsia/Tokyoへ変換した5試合を `liverpool-fixtures.json` に保持。
+2026-12-10、公式 https://www.liverpoolfc.com/matches/mens-team/fixtures のSportsEvent.startDateとkickOffUtcを確認。12/12 15:00Z、12/16 20:00Z、12/19 17:30Z、12/26 17:30Z、12/30 20:15Zを日本時間の翌日として表示する。会場・英国時間・元ページを詳細で表示。
+日程は変更され得る。自動更新なし。試合の予定は公式参照、観戦会アイデアは試作専用、閲覧者は架空。
+ブラウザ版では旧試作と別のlocalStorageキー、チャット版ではv2/kind=liverpoolで以前のデータを混ぜず復元。リバプール版の追加検証を含む5シナリオが成功。
