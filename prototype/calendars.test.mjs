@@ -1,0 +1,14 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {googleGet,normalizeGoogle,importICS,eventsOnDay} from './calendars.mjs';
+const begin=new Date('2026-12-01T00:00:00Z'),end=new Date('2027-01-01T00:00:00Z');
+const ics=events=>`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//OurCalendar//Test//JA\r\n${events}\r\nEND:VCALENDAR`;
+const event=lines=>`BEGIN:VEVENT\r\nUID:example\r\nDTSTAMP:20261201T000000Z\r\n${lines}\r\nEND:VEVENT`;
+test('Google pagination and token in authorization header only',async()=>{const calls=[];const result=await googleGet('users/me/calendarList','test-token',{},async(url,init)=>{calls.push([url,init]);return {ok:true,json:async()=>calls.length===1?{items:[{id:'a'}],nextPageToken:'next'}:{items:[{id:'b'}]}};});assert.equal(result.length,2);assert.match(calls[1][0],/pageToken=next/);assert.ok(!calls[0][0].includes('test-token'));assert.equal(calls[0][1].headers.Authorization,'Bearer test-token');});
+test('Google expiry surfaced',async()=>{await assert.rejects(googleGet('x','x',{},async()=>({ok:false,status:401})),/期限/);});
+test('Google all day preserved',()=>{const e=normalizeGoogle({id:'a',start:{date:'2026-12-10'},end:{date:'2026-12-11'}},{id:'c',summary:'仕事'});assert.equal(e.allDay,true);assert.equal(e.calendarId,'c');});
+test('ICS text escaping and timed date',()=>{const events=importICS(ics(event('DTSTART:20261210T060000Z\r\nDTEND:20261210T070000Z\r\nSUMMARY:Meeting\\, test')), 'Apple',begin,end);assert.equal(events[0].title,'Meeting, test');assert.equal(events[0].start,'2026-12-10T06:00:00.000Z');});
+test('all day end is exclusive, local timezone',()=>{const events=importICS(ics(event('DTSTART;VALUE=DATE:20261210\r\nDTEND;VALUE=DATE:20261212\r\nSUMMARY:旅行')), 'Apple',begin,end);assert.equal(eventsOnDay(events,'2026-12-10').length,1);assert.equal(eventsOnDay(events,'2026-12-11').length,1);assert.equal(eventsOnDay(events,'2026-12-12').length,0);});
+test('recurrence respects exclusions',()=>{const events=importICS(ics(event('DTSTART:20261210T060000Z\r\nDTEND:20261210T070000Z\r\nRRULE:FREQ=DAILY;COUNT=3\r\nEXDATE:20261211T060000Z\r\nSUMMARY:定例')),'Google',begin,end);assert.equal(events.length,2);});
+test('cancelled event omitted',()=>{assert.equal(importICS(ics(event('DTSTART:20261210T060000Z\r\nDTEND:20261210T070000Z\r\nSTATUS:CANCELLED')),'Apple',begin,end).length,0);});
+test('unknown timezone rejected instead of silently shifting',()=>{assert.throws(()=>importICS(ics(event('DTSTART;TZID=NoSuchZone:20261210T150000\r\nDTEND;TZID=NoSuchZone:20261210T160000')),'Apple',begin,end),/タイムゾーン/);});
+test('invalid file rejected',()=>{assert.throws(()=>importICS('invalid','Apple',begin,end));});

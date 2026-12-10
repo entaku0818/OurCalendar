@@ -1,4 +1,6 @@
 import {parse} from './parser.mjs';
+import {mountCalendars} from './calendar-ui.js';
+const calendarView=mountCalendars(()=>plans, id=>{const p=plans.find(p=>p.id===id);if(p)edit(p);});
 const $ = s => document.querySelector(s);
 const key = 'ourcalendar-personal-prototype-v1';
 let plans = [], selected = null, filter = 'all', pending = null;
@@ -9,6 +11,7 @@ function button(text, fn) { const el = node('button', text); el.type='button'; e
 function say(text, user=false) { const el=node('div','',`message${user?' user':''}`); el.append(node('small',user?'あなた':'OurCalendar'),node('div',text)); $('#messages').append(el); el.scrollIntoView({block:'nearest',behavior:'smooth'}); }
 function save(next) { try {localStorage.setItem(key,JSON.stringify(next)); plans=next; $('#error').textContent=''; render(); return true;} catch {$('#error').textContent='保存できませんでした。空き容量やブラウザの保存設定を確認し、もう一度試してください。';return false;} }
 function render() {
+  calendarView.render();
   $('#plans').replaceChildren();
   const visible=plans.filter(p=>filter==='all'||p.status===filter);
   if(!visible.length) $('#plans').append(node('div',filter==='all'?'まだ予定はありません。\n会話から最初の予定を残してみましょう。':'この状態の予定はありません。','empty'));

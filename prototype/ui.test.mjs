@@ -1,0 +1,26 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+const require=createRequire(new URL('../frontend/package.json',import.meta.url));
+const {JSDOM}=require('jsdom');
+test('calendar starts, tentative plan survives follow-up, and sources can be toggled',async()=>{
+  const dom=new JSDOM(await readFile(new URL('./index.html',import.meta.url),'utf8'),{url:'http://127.0.0.1:8765'});
+  globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;
+  dom.window.HTMLElement.prototype.scrollIntoView=()=>{};
+  dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new dom.window.Event('close'));};
+  await import('./app.js');const $=s=>document.querySelector(s);
+  assert.equal(document.querySelectorAll('#month-grid button').length,42);
+  const send=text=>{$('#input').value=text;$('#chat').dispatchEvent(new dom.window.Event('submit',{cancelable:true}));};
+  send('いつか京都に行きたい');
+  let dialog=$('dialog');assert.ok(dialog);[...dialog.querySelectorAll('button')].find(b=>b.textContent==='未確定で保存').click();
+  assert.equal(JSON.parse(localStorage.getItem('ourcalendar-personal-prototype-v1'))[0].status,'tentative');
+  [...document.querySelectorAll('#plans button')].find(b=>b.textContent==='会話で続きを決める').click();send('明日15時');
+  dialog=$('dialog');[...dialog.querySelectorAll('button')].find(b=>b.textContent==='確定して保存').click();
+  const stored=JSON.parse(localStorage.getItem('ourcalendar-personal-prototype-v1'))[0];assert.equal(stored.title,'いつか京都に行きたい');assert.equal(stored.status,'confirmed');assert.equal(stored.time,'15:00');
+  const day=[...document.querySelectorAll('#month-grid button')].find(b=>b.getAttribute('aria-label').startsWith(stored.day));assert.ok(day);day.click();assert.match($('#day-events').textContent,/京都/);
+  const checkbox=$('#calendar-sources input');checkbox.checked=false;checkbox.dispatchEvent(new dom.window.Event('change'));assert.doesNotMatch($('#day-events').textContent,/京都/);
+  $('#google-connect').click();assert.match($('#calendar-status').textContent,/読み込めません/);
+  dom.window.close();
+});
