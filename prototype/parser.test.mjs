@@ -1,0 +1,10 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {parse} from './parser.mjs';
+const now=new Date(2026,11,10,10);
+test('tomorrow with title and time',()=>{assert.deepEqual(parse('明日15時に歯医者',now),{title:'歯医者',day:'2026-12-11',time:'15:00',uncertain:false});});
+test('unscheduled intention stays without invented date',()=>{const p=parse('いつか京都に行きたい',now);assert.equal(p.day,null);assert.equal(p.time,null);});
+test('vague next week stays tentative',()=>{const p=parse('来週友だちとごはん。日時は未定',now);assert.equal(p.day,null);assert.equal(p.uncertain,true);});
+test('follow-up time can be parsed without title',()=>{assert.equal(parse('明日午後3時半',now).time,'15:30');});
+test('invalid date and time remain empty',()=>{const p=parse('2月30日25時に会議',now);assert.equal(p.day,null);assert.equal(p.time,null);});
+test('year rollover',()=>{assert.equal(parse('明日9時',new Date(2026,11,31)).day,'2027-01-01');assert.equal(parse('1月2日',now).day,'2027-01-02');});
+test('tentative and multiple dates are flagged',()=>{assert.equal(parse('明日15時かも',now).uncertain,true);assert.equal(parse('明日か明後日',now).uncertain,true);});
+test('full width digits',()=>{assert.equal(parse('明日１５：３０に会議',now).time,'15:30');});
