@@ -1,6 +1,6 @@
 # OurCalendar - みんなのカレンダー
 
-個人カレンダーに登録した予定を、夫婦・家族などの共有カレンダーへ振り分けます。iOS と Android はそれぞれ独立して動作し、React Native、Node.js、専用サーバーは不要です。
+個人カレンダーに登録した予定を、夫婦・家族などの共有カレンダーへ振り分けます。iOS と Android はそれぞれ独立して動作し、ネイティブ版の利用に専用サーバーは不要です。
 
 ## 使い方
 
@@ -47,7 +47,7 @@ cd android
 OurCalendar/
 ├── ios/               # SwiftUI + EventKit
 ├── android/           # Kotlin + Compose + CalendarContract
-├── frontend/          # React Native (Expo) アプリ
+├── prototype/         # ブラウザ用の試作品と独立したテスト
 ├── backend/           # Go API サーバー
 └── infra/             # GCPインフラ設定
     ├── terraform/     # Terraform設定
@@ -55,12 +55,6 @@ OurCalendar/
 ```
 
 ## 技術スタック
-
-### 旧版 Frontend
-- React Native (Expo SDK 54)
-- TypeScript
-- React Navigation
-- expo-auth-session (Google OAuth)
 
 ### Backend
 - Go 1.22
@@ -74,15 +68,17 @@ OurCalendar/
   - Cloud Build
   - Secret Manager
 
-## 旧版とサーバーの開発環境
+## 試作品のテスト
 
-### 旧版 Frontend
+Node.js 22 で実行します。依存関係は試作品の DOM テスト専用です。
 
 ```bash
-cd frontend
-npm install
-npx expo start
+cd prototype
+npm ci
+npm test
 ```
+
+## サーバーの開発環境
 
 ### Backend
 
@@ -104,14 +100,6 @@ terraform apply
 ```
 
 ## 環境変数
-
-### 旧版 Frontend (.env)
-```
-EXPO_PUBLIC_GOOGLE_CLIENT_ID=your-google-client-id
-EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID=your-ios-client-id
-EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID=your-android-client-id
-EXPO_PUBLIC_API_URL=https://your-api-url
-```
 
 ### Backend
 環境変数はCloud Run / Secret Managerで管理

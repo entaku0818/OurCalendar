@@ -1,0 +1,10 @@
+{
+  "name": "ourcalendar-prototype",
+  "private": true,
+  "scripts": {
+    "test": "TZ=Asia/Tokyo node --test *.test.mjs oshi/*.test.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "20.0.3"
+  }
+}

@@ -47,7 +47,7 @@ Macカレンダーで対象カレンダーを選択し「ファイル → 書き
 
 ## 2026-12-10 外部カレンダー表示追加の検証
 
-`TZ=Asia/Tokyo node --test prototype/*.test.mjs` — 18件成功。DOM検証で未確定保存→会話で日時追加→確定→カレンダー反映・表示切替を確認（frontendの既存jsdom依存を使用）。
+当時のテスト18件が成功。DOM検証で未確定保存→会話で日時追加→確定→カレンダー反映・表示切替を確認。
 JavaScript構文チェック・git diff --check成功。
 Google OAuthの実アカウント接続、Appleの実ファイル、Chromeの画面操作は未検証。Google Cloud側の承認済みオリジン設定は未確認。
 

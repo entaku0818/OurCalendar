@@ -1,9 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createRequire} from 'node:module';
-const require=createRequire(new URL('../frontend/package.json',import.meta.url));
-const {JSDOM}=require('jsdom');
+import {JSDOM} from 'jsdom';
 test('calendar starts, tentative plan survives follow-up, and sources can be toggled',async()=>{
   const dom=new JSDOM(await readFile(new URL('./index.html',import.meta.url),'utf8'),{url:'http://127.0.0.1:8765'});
   globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;
