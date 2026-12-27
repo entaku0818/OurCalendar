@@ -32,7 +32,7 @@ struct OurCalendarApp: App {
                     TabView {
                         NavigationStack { QueueView(inbox: inbox) }
                             .tabItem { Label("仕分け", systemImage: "tray") }
-                            .badge(inbox.recommended.count)
+                            .badge(inbox.remaining.count)
                         NavigationStack {
                             AgendaView(store: inbox.store, source: source, targets: inbox.targets, onChange: inbox.refresh)
                         }.tabItem { Label("予定", systemImage: "calendar") }
@@ -195,23 +195,14 @@ private struct HistoryView: View {
     }
 }
 
-private struct SortPreview: Identifiable {
-    let id = UUID()
-    let title: String
-    let time: String
-    let location: String
-    let destinations: [(key: String, name: String)]
-    let action: String
-}
-
 private struct QueueView: View {
     @ObservedObject var inbox: Inbox
-    @State private var preview: SortPreview?
+    @State private var reviewing = false
     @GestureState private var offset: CGFloat = 0
 
     var body: some View {
-        let pending = inbox.recommended
-        let shown = Set(pending.compactMap { $0.first?.eventKey })
+        let pending = inbox.remaining
+        let shown = inbox.drafts.ids.union(pending.compactMap { $0.first?.eventKey })
         let other = inbox.pending.filter { !shown.contains($0.first?.eventKey ?? "") }
         let changes = inbox.rows.filter { ["changed", "missing", "conflict"].contains($0.status) }.count
         ScrollView {
@@ -268,12 +259,8 @@ private struct QueueView: View {
         }
         .navigationTitle("共有のおすすめ")
         .refreshable { await MainActor.run { inbox.refresh() } }
-        .sheet(item: $preview) { data in
-            SortConfirmation(data: data) { actions in
-                preview = nil
-                inbox.apply(actions)
-            }
-        }
+        .safeAreaInset(edge: .bottom) { DraftBar(inbox: inbox, reviewing: $reviewing) }
+        .sheet(isPresented: $reviewing) { BatchReview(inbox: inbox) }
     }
 
     private func eventCard(_ entry: Entry, group: [Entry]) -> some View {
@@ -314,7 +301,9 @@ private struct QueueView: View {
     }
 
     private func choose(_ group: [Entry], _ action: String) {
-        preview = SortPreview.make(group, inbox: inbox, action: action)
+        guard let item = SortPreview.make(group, inbox: inbox, action: action) else { return }
+        inbox.drafts.stage(item)
+        if inbox.remaining.isEmpty { reviewing = true }
     }
 }
 
@@ -322,21 +311,21 @@ extension SortPreview {
     @MainActor static func make(_ group: [Entry], inbox: Inbox, action: String) -> SortPreview? {
         guard let first = group.first else { return nil }
         let row = first.row
-        return SortPreview(title: row["title"] ?? "", time: row["time"] ?? "",
+        return SortPreview(id: first.eventKey, title: row["title"] ?? "", time: row["time"] ?? "",
             location: first.original?.location ?? "",
             destinations: group.map { item in
-                (item.key, inbox.targets.first { $0.calendarIdentifier == item.target }?.displayName ?? "不明")
-            }, action: action)
+                Destination(id: item.key, name: inbox.targets.first { $0.calendarIdentifier == item.target }?.displayName ?? "不明", action: action)
+            })
     }
 }
 
 private struct OtherEvents: View {
     @ObservedObject var inbox: Inbox
     @State private var search = ""
-    @State private var preview: SortPreview?
+    @State private var reviewing = false
 
     var body: some View {
-        let shown = Set(inbox.recommended.compactMap { $0.first?.eventKey })
+        let shown = inbox.drafts.ids.union(inbox.recommended.compactMap { $0.first?.eventKey })
         let groups = inbox.pending.filter { group in
             guard let item = group.first, !shown.contains(item.eventKey) else { return false }
             return search.isEmpty || (item.original?.title ?? "").localizedStandardContains(search)
@@ -346,8 +335,14 @@ private struct OtherEvents: View {
                 ForEach(groups, id: \.first?.eventKey) { group in
                     if let first = group.first {
                         let row = first.row
-                        Button {
-                            preview = SortPreview.make(group, inbox: inbox, action: "busy")
+                        Menu {
+                            ForEach(["detail", "busy", "private"], id: \.self) { action in
+                                Button(labels[action] ?? "") {
+                                    if let item = SortPreview.make(group, inbox: inbox, action: action) {
+                                        inbox.drafts.stage(item)
+                                    }
+                                }
+                            }
                         } label: {
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(row["title"] ?? "").foregroundStyle(.primary)
@@ -360,53 +355,72 @@ private struct OtherEvents: View {
         }
         .navigationTitle("その他の予定")
         .searchable(text: $search, prompt: "件名で検索")
-        .sheet(item: $preview) { data in
-            SortConfirmation(data: data) { actions in
-                preview = nil
-                inbox.apply(actions)
-            }
+        .safeAreaInset(edge: .bottom) { DraftBar(inbox: inbox, reviewing: $reviewing) }
+        .sheet(isPresented: $reviewing) { BatchReview(inbox: inbox) }
+    }
+}
+
+private struct DraftBar: View {
+    @ObservedObject var inbox: Inbox
+    @Binding var reviewing: Bool
+
+    var body: some View {
+        if !inbox.drafts.items.isEmpty {
+            HStack {
+                Button("1件戻す", systemImage: "arrow.uturn.backward") { inbox.drafts.undo() }
+                Spacer()
+                Button("\(inbox.drafts.items.count)件を確認") { reviewing = true }
+                    .buttonStyle(.borderedProminent)
+            }.padding().background(.regularMaterial)
         }
     }
 }
 
-private struct SortConfirmation: View {
-    let data: SortPreview
-    let confirm: ([String: String]) -> Void
+private struct BatchReview: View {
+    @ObservedObject var inbox: Inbox
     @Environment(\.dismiss) private var dismiss
-    @State private var choices: [String: String] = [:]
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    Text(data.title).font(.headline)
-                    Text(data.time)
-                    if !data.location.isEmpty { Text(data.location) }
+                    Text("「詳細」は件名・場所・日時、「時間だけ」は「予定あり」と日時を共有します。共有しない予定は登録されません。")
+                        .font(.footnote)
                 }
-                Section {
-                    ForEach(data.destinations, id: \.key) { destination in
-                        VStack(alignment: .leading) {
-                            Text(destination.name).font(.subheadline)
-                            Picker("共有範囲", selection: Binding(
-                                get: { choices[destination.key] ?? data.action },
-                                set: { choices[destination.key] = $0 }
-                            )) {
-                                Text("詳細").tag("detail")
-                                Text("時間だけ").tag("busy")
-                                Text("共有しない").tag("private")
-                            }.pickerStyle(.segmented)
+                ForEach($inbox.drafts.items) { $item in
+                    Section {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.title).font(.headline)
+                            Text(item.time)
+                            if !item.location.isEmpty { Text(item.location).foregroundStyle(.secondary) }
+                        }
+                        ForEach($item.destinations) { $destination in
+                            VStack(alignment: .leading) {
+                                Text(destination.name).font(.subheadline)
+                                Picker("共有範囲", selection: $destination.action) {
+                                    Text("詳細").tag("detail")
+                                    Text("時間だけ").tag("busy")
+                                    Text("共有しない").tag("private")
+                                }.pickerStyle(.segmented)
+                            }
+                        }
+                        Button("仕分けから外す") {
+                            let id = item.id
+                            inbox.drafts.items.removeAll { $0.id == id }
                         }
                     }
-                } header: { Text("共有先と内容") } footer: {
-                    Text("詳細は件名・場所・日時、時間だけの場合は「予定あり」と日時を登録します。「共有しない」を選ぶと登録せず仕分けを完了します。")
                 }
-                Button("この内容で確定") {
-                    confirm(Dictionary(uniqueKeysWithValues: data.destinations.map { ($0.key, choices[$0.key] ?? data.action) }))
-                }.frame(maxWidth: .infinity).buttonStyle(.borderedProminent)
+                Button("\(inbox.drafts.items.count)件をまとめて確定") {
+                    dismiss()
+                    inbox.commitDrafts()
+                }
+                .disabled(inbox.drafts.items.isEmpty)
+                .frame(maxWidth: .infinity).buttonStyle(.borderedProminent)
             }
-            .navigationTitle("仕分けの確認")
+            .navigationTitle("仕分けの最終確認")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("戻る") { dismiss() } } }
+            .onChange(of: inbox.drafts.items.count) { if inbox.drafts.items.isEmpty { dismiss() } }
         }
     }
 }

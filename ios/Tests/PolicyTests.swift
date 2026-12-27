@@ -114,3 +114,33 @@ final class RecommendationTests: XCTestCase {
         XCTAssertEqual(Candidate.ranked(items, suggestions: scores, limit: 0).count, 0)
     }
 }
+
+final class DraftTests: XCTestCase {
+    private func item(_ id: String) -> SortPreview {
+        SortPreview(id: id, title: "予定", time: "明日", location: "", destinations: [
+            .init(id: id + "a", name: "家族", action: "detail"),
+            .init(id: id + "b", name: "友人", action: "busy")
+        ])
+    }
+
+    func testBatchRetainsEditsAndUndoesOnlyLastEvent() {
+        var batch = DraftBatch()
+        batch.stage(item("1"))
+        batch.stage(item("1"))
+        batch.stage(item("2"))
+        XCTAssertEqual(batch.items.count, 2)
+        batch.items[0].destinations[1].action = "private"
+        XCTAssertEqual(batch.decisions.count, 4)
+        batch.undo()
+        XCTAssertEqual(batch.decisions, ["1a": "detail", "1b": "private"])
+    }
+
+    func testChangedDestinationInvalidatesOnlyAffectedEvent() {
+        var batch = DraftBatch()
+        batch.stage(item("1"))
+        batch.stage(item("2"))
+        batch.reconcile(valid: ["1a", "2a", "2b"])
+        XCTAssertEqual(batch.ids, ["2"])
+        XCTAssertEqual(batch.decisions, ["2a": "detail", "2b": "busy"])
+    }
+}

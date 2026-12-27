@@ -88,6 +88,12 @@ struct Entry {
     @Published var recommended: [[Entry]] = []
     @Published var suggestions: [String: Suggestion] = [:]
 
+    @Published var drafts = DraftBatch()
+    var remaining: [[Entry]] {
+        let staged = drafts.ids
+        return recommended.filter { !staged.contains($0.first?.eventKey ?? "") }
+    }
+
     var pending: [[Entry]] {
         let items = rows.enumerated().compactMap { index, entry -> PendingItem? in
             guard let start = entry.original?.startDate else { return nil }
@@ -166,13 +172,20 @@ struct Entry {
         authorized = EKEventStore.authorizationStatus(for: .event) == .fullAccess
         rows = []
         lists = []
-        guard authorized else { return }
+        guard authorized else { drafts = DraftBatch(); return }
         do {
             if FileManager.default.fileExists(atPath: file.path) {
                 settings = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: file))
             }
             lists = store.calendars(for: .event)
             rows = entries(in: store)
+            if !drafts.items.isEmpty {
+                let count = drafts.items.count
+                drafts.reconcile(valid: Set(rows.filter { $0.status == "new" }.map(\.key)))
+                if count != drafts.items.count && error == nil {
+                    error = "予定や共有先が変わったため、該当する仮仕分けを解除しました。"
+                }
+            }
             recommend()
         } catch {
             self.error = "仕分け履歴を読み込めません。\(error.localizedDescription)"
@@ -209,10 +222,14 @@ struct Entry {
     }
 
     func apply(key: String, action: String) {
-        apply([key: action])
+        apply([key: action], batch: false)
     }
 
-    func apply(_ decisions: [String: String]) {
+    func commitDrafts() {
+        apply(drafts.decisions, batch: true)
+    }
+
+    private func apply(_ decisions: [String: String], batch: Bool) {
         defer { refresh() }
         do {
             // Re-read from an independent store so the agenda keeps valid EventKit objects.
@@ -222,17 +239,32 @@ struct Entry {
             }
             let selected = entries(in: store).filter { decisions[$0.key] != nil }
             guard let first = selected.first, selected.count == decisions.count,
-                  selected.allSatisfy({ $0.eventKey == first.eventKey }) else {
+                  selected.allSatisfy({ batch ? $0.status == "new" : $0.eventKey == first.eventKey }) else {
                 throw failure("予定が変わりました。内容を再確認してください。")
             }
-            for item in selected {
+            // Validate the whole batch before the first write, including collisions
+            // between two new copies that do not exist in EventKit yet.
+            var projections = Set<String>()
+            let plan = try selected.map { item -> (Entry, String, EKCalendar) in
                 guard let action = decisions[item.key], SharePolicy.allows(action, status: item.status),
                       let calendar = store.calendar(withIdentifier: item.target),
                       calendar.allowsContentModifications, item.target != settings.source else {
                     throw failure("予定または権限が変わりました。内容を再確認してください。")
                 }
+                if batch, action != "private", let original = item.original {
+                    let fields = CopyFields(mode: action, title: original.title ?? "", location: original.location)
+                    let signature = digest(item.target, fields.title, String(original.startDate.timeIntervalSince1970),
+                                           String(original.endDate.timeIntervalSince1970))
+                    guard projections.insert(signature).inserted else {
+                        throw failure("同じ日時と件名のコピーが重なります。片方を仕分けから外してください。")
+                    }
+                }
+                return (item, action, calendar)
+            }
+            for (item, action, calendar) in plan {
                 try reflect(item, action: action, calendar: calendar, store: store)
             }
+            if batch { drafts = DraftBatch() }
         } catch {
             self.error = "処理を完了できませんでした。共有先をご確認ください。\n\(error.localizedDescription)"
         }

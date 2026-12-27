@@ -72,3 +72,41 @@ struct PendingItem {
         return result
     }
 }
+
+struct SortPreview: Identifiable {
+    struct Destination: Identifiable {
+        let id: String
+        let name: String
+        var action: String
+    }
+    let id: String
+    let title: String
+    let time: String
+    let location: String
+    var destinations: [Destination]
+}
+
+struct DraftBatch {
+    var items: [SortPreview] = []
+    var ids: Set<String> { Set(items.map(\.id)) }
+    var decisions: [String: String] {
+        var result = [String: String]()
+        for destination in items.flatMap(\.destinations) {
+            result[destination.id] = destination.action
+        }
+        return result
+    }
+
+    mutating func stage(_ item: SortPreview) {
+        guard !ids.contains(item.id), !item.destinations.isEmpty else { return }
+        items.append(item)
+    }
+
+    mutating func undo() { _ = items.popLast() }
+
+    mutating func reconcile(valid: Set<String>) {
+        items.removeAll { item in
+            !item.destinations.allSatisfy { valid.contains($0.id) }
+        }
+    }
+}
