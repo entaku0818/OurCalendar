@@ -7,6 +7,8 @@ struct Settings: Codable {
     var source = ""
     var targets: [String] = []
     var notify = false
+    var preferences: [String: String]?
+    var reviewedToday: [String: Date]?
     var links: [String: Link] = [:]
 }
 
@@ -79,6 +81,13 @@ struct Entry {
     @Published var error: String?
     @Published var authorized = false
 
+    private struct Prediction { let value: Suggestion? }
+    private var predictions: [String: Prediction] = [:]
+    private var analysis: Task<Void, Never>?
+    @Published var analyzing = false
+    @Published var recommended: [[Entry]] = []
+    @Published var suggestions: [String: Suggestion] = [:]
+
     var pending: [[Entry]] {
         let items = rows.enumerated().compactMap { index, entry -> PendingItem? in
             guard let start = entry.original?.startDate else { return nil }
@@ -149,6 +158,11 @@ struct Entry {
     }
 
     func refresh() {
+        analysis?.cancel()
+        analysis = nil
+        analyzing = false
+        recommended = []
+        suggestions = [:]
         authorized = EKEventStore.authorizationStatus(for: .event) == .fullAccess
         rows = []
         lists = []
@@ -159,6 +173,7 @@ struct Entry {
             }
             lists = store.calendars(for: .event)
             rows = entries(in: store)
+            recommend()
         } catch {
             self.error = "仕分け履歴を読み込めません。\(error.localizedDescription)"
         }
@@ -256,7 +271,94 @@ struct Entry {
             link.copyID = copy.calendarItemIdentifier
             link.fingerprint = fingerprint(copy)
         }
+        if !(original.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if settings.preferences == nil { settings.preferences = [:] }
+            settings.preferences?[preferenceKey(original, target: item.target)] = action
+        }
+        if recommended.contains(where: { $0.first?.eventKey == item.eventKey }) {
+            var seen = (settings.reviewedToday ?? [:]).filter { Calendar.current.isDateInToday($0.value) }
+            seen[item.eventKey] = Date()
+            settings.reviewedToday = seen
+        }
         settings.links[item.id] = link
         try save()
+    }
+}
+
+extension Inbox {
+    private func preferenceKey(_ event: EKEvent, target: String) -> String {
+        digest(settings.source, target, (event.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+
+    private func recommend() {
+        let now = Date()
+        let calendar = Calendar.current
+        let groups = pending
+        // Older installs only have per-occurrence links. Reuse decisions still in view
+        // without persisting event titles or changing the existing link format.
+        var preferences = settings.preferences ?? [:]
+        for row in rows.sorted(by: { ($0.original?.startDate ?? .distantPast) > ($1.original?.startDate ?? .distantPast) }) {
+            guard ["private", "busy", "detail"].contains(row.status),
+                  let event = row.original, !(event.title ?? "").isEmpty else { continue }
+            let key = preferenceKey(event, target: row.target)
+            if preferences[key] == nil { preferences[key] = row.mode }
+        }
+        let candidates = groups.compactMap { group -> Candidate? in
+            guard let first = group.first, let event = first.original, event.endDate > now else { return nil }
+            let prior = group.compactMap { preferences[preferenceKey(event, target: $0.target)] }
+            return Candidate(id: first.eventKey,
+                series: event.hasRecurrenceRules || event.isDetached ? event.calendarItemIdentifier : nil,
+                title: event.title ?? "", start: event.startDate, end: event.endDate,
+                allDay: event.isAllDay, previous: prior)
+        }
+        let pool = Candidate.shortlist(candidates)
+        var scores: [String: Suggestion] = [:]
+        var uncertain: [(Candidate, Suggestion?, String)] = []
+        for item in pool {
+            switch item.assess(now: now, calendar: calendar) {
+            case .skip: continue
+            case .recommend(let suggestion): scores[item.id] = suggestion
+            case .uncertain(let fallback):
+                scores[item.id] = fallback
+                let key = digest(item.id, item.title, String(item.start.timeIntervalSince1970),
+                                 String(item.end.timeIntervalSince1970), String(item.allDay), calendar.timeZone.identifier)
+                if let cached = predictions[key] {
+                    scores[item.id] = cached.value
+                } else {
+                    uncertain.append((item, fallback, key))
+                }
+            }
+        }
+        let consumed = settings.reviewedToday?.filter { calendar.isDate($0.value, inSameDayAs: now) }.count ?? 0
+        let remaining = max(0, 5 - consumed)
+        func publish(_ ratings: [String: Suggestion]) {
+            let index = Dictionary(uniqueKeysWithValues: groups.compactMap { group in
+                group.first.map { ($0.eventKey, group) }
+            })
+            suggestions = ratings
+            recommended = Candidate.ranked(pool, suggestions: ratings, limit: remaining).compactMap { index[$0.id] }
+        }
+        publish(scores)
+        guard remaining > 0, !uncertain.isEmpty, LocalClassifier.available else { return }
+        if predictions.count > 256 { predictions.removeAll() }
+        let batch = uncertain.sorted { ($0.1?.score ?? 0) > ($1.1?.score ?? 0) }.prefix(8)
+        analyzing = true
+        analysis = Task {
+            for (item, fallback, key) in batch {
+                do {
+                    try Task.checkCancellation()
+                    let result = try await LocalClassifier.classify(item, fallback: fallback)
+                    try Task.checkCancellation()
+                    predictions[key] = Prediction(value: result)
+                    scores[item.id] = result
+                } catch {
+                    if Task.isCancelled { return }
+                    break
+                }
+            }
+            guard !Task.isCancelled else { return }
+            publish(scores)
+            analyzing = false
+        }
     }
 }

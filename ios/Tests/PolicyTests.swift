@@ -67,3 +67,50 @@ extension PolicyTests {
         XCTAssertTrue(PendingItem.groups(items.filter { $0.status != "new" }, today: today).isEmpty)
     }
 }
+
+final class RecommendationTests: XCTestCase {
+    private var calendar: Calendar {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        return cal
+    }
+    private let monday = Date(timeIntervalSince1970: 4 * 86400)
+    private func event(_ title: String, day: Int = 0, hour: Int = 10, series: String? = nil,
+                       previous: [String] = []) -> Candidate {
+        let start = monday.addingTimeInterval(Double(day * 86400 + hour * 3600))
+        return Candidate(id: "\(title)-\(day)", series: series, title: title, start: start,
+                         end: start.addingTimeInterval(3600), allDay: false, previous: previous)
+    }
+
+    func testRoutineAndRange() {
+        for item in [event("朝会"), event("1on1"), event("飲み会", day: -1), event("観戦", day: 7)] {
+            XCTAssertEqual(item.assess(now: monday, calendar: calendar), .skip)
+        }
+        guard case .recommend = event("大阪出張", day: 60).assess(now: monday, calendar: calendar)
+        else { return XCTFail("出張は先でも提案") }
+    }
+
+    func testFeedbackAndPrivacy() {
+        XCTAssertEqual(event("観戦", previous: ["private"]).assess(now: monday, calendar: calendar), .skip)
+        for item in [event("歯科"), event("ABC", previous: ["busy"])] {
+            guard case .recommend(let result) = item.assess(now: monday, calendar: calendar)
+            else { return XCTFail("提案が必要") }
+            XCTAssertTrue(result.timeOnly)
+        }
+    }
+
+    func testWeekendAndEveningFallback() {
+        for item in [event("A", day: 5), event("B", hour: 19)] {
+            guard case .uncertain(.some) = item.assess(now: monday, calendar: calendar)
+            else { return XCTFail("AI未対応時も候補に残す") }
+        }
+    }
+
+    func testLimitAndRecurrence() {
+        let items = (0..<313).map { event("朝会", day: $0, series: "daily") }
+        XCTAssertEqual(Candidate.shortlist(items).count, 1)
+        let scores = Dictionary(uniqueKeysWithValues: items.map { ($0.id, Suggestion(score: 50, reason: "")) })
+        XCTAssertEqual(Candidate.ranked(items, suggestions: scores, limit: 5).count, 5)
+        XCTAssertEqual(Candidate.ranked(items, suggestions: scores, limit: 0).count, 0)
+    }
+}

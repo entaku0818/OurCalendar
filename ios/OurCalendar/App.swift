@@ -32,7 +32,7 @@ struct OurCalendarApp: App {
                     TabView {
                         NavigationStack { QueueView(inbox: inbox) }
                             .tabItem { Label("仕分け", systemImage: "tray") }
-                            .badge(inbox.pending.count)
+                            .badge(inbox.recommended.count)
                         NavigationStack {
                             AgendaView(store: inbox.store, source: source, targets: inbox.targets, onChange: inbox.refresh)
                         }.tabItem { Label("予定", systemImage: "calendar") }
@@ -210,15 +210,23 @@ private struct QueueView: View {
     @GestureState private var offset: CGFloat = 0
 
     var body: some View {
-        let pending = inbox.pending
+        let pending = inbox.recommended
+        let shown = Set(pending.compactMap { $0.first?.eventKey })
+        let other = inbox.pending.filter { !shown.contains($0.first?.eventKey ?? "") }
         let changes = inbox.rows.filter { ["changed", "missing", "conflict"].contains($0.status) }.count
         ScrollView {
             VStack(spacing: 20) {
                 if inbox.targets.count < inbox.settings.targets.count {
                     Text("一部のカレンダーを確認できません。設定をご確認ください。").foregroundStyle(.orange)
                 }
+                if inbox.analyzing {
+                    HStack {
+                        ProgressView()
+                        Text("端末内AIで候補を確認中").font(.footnote)
+                    }
+                }
                 if let group = pending.first, let entry = group.first {
-                    Text("残り \(pending.count) 件").font(.headline).foregroundStyle(.secondary)
+                    Text("今日のおすすめ　\(pending.count) 件").font(.headline).foregroundStyle(.secondary)
                     eventCard(entry, group: group).id(entry.eventKey)
                     HStack {
                         Button("← 共有しない") { choose(group, "private") }
@@ -229,10 +237,22 @@ private struct QueueView: View {
                     }
                     Button("時間だけ共有する") { choose(group, "busy") }
                         .buttonStyle(.bordered)
-                } else {
-                    ContentUnavailableView("未仕分けの予定はありません", systemImage: "checkmark.circle",
-                        description: Text("過去7日から90日先までを確認しました。"))
+                } else if !inbox.analyzing {
+                    ContentUnavailableView("今のおすすめはありません", systemImage: "checkmark.circle",
+                        description: Text("その他の予定からも手動で共有できます。"))
                 }
+                Text("今後7日間を中心に、1日最大5件。出張や宿泊は早めに提案します。")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Divider()
+                NavigationLink {
+                    OtherEvents(inbox: inbox)
+                } label: {
+                    HStack {
+                        Label("その他の予定を見る", systemImage: "calendar")
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                    }
+                }.disabled(other.isEmpty)
                 Divider()
                 NavigationLink {
                     HistoryView(inbox: inbox)
@@ -246,7 +266,7 @@ private struct QueueView: View {
                 }
             }.padding(20)
         }
-        .navigationTitle("予定の仕分け")
+        .navigationTitle("共有のおすすめ")
         .refreshable { await MainActor.run { inbox.refresh() } }
         .sheet(item: $preview) { data in
             SortConfirmation(data: data) { actions in
@@ -264,6 +284,13 @@ private struct QueueView: View {
             Text(row["title"] ?? "").font(.title.bold())
             if let location = entry.original?.location, !location.isEmpty {
                 Label(location, systemImage: "mappin.and.ellipse").foregroundStyle(.secondary)
+            }
+            if let suggestion = inbox.suggestions[entry.eventKey] {
+                Label(suggestion.reason, systemImage: "lightbulb")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                if suggestion.timeOnly {
+                    Text("おすすめは「時間だけ共有」").font(.subheadline.bold()).foregroundStyle(.teal)
+                }
             }
             Text(abs(offset) < 40 ? "左右にフリックして選択" : offset > 0 ? "共有する" : "共有しない")
                 .font(.subheadline).foregroundStyle(.secondary).padding(.top, 20)
@@ -287,13 +314,58 @@ private struct QueueView: View {
     }
 
     private func choose(_ group: [Entry], _ action: String) {
-        guard let first = group.first else { return }
+        preview = SortPreview.make(group, inbox: inbox, action: action)
+    }
+}
+
+extension SortPreview {
+    @MainActor static func make(_ group: [Entry], inbox: Inbox, action: String) -> SortPreview? {
+        guard let first = group.first else { return nil }
         let row = first.row
-        preview = SortPreview(title: row["title"] ?? "", time: row["time"] ?? "",
+        return SortPreview(title: row["title"] ?? "", time: row["time"] ?? "",
             location: first.original?.location ?? "",
             destinations: group.map { item in
                 (item.key, inbox.targets.first { $0.calendarIdentifier == item.target }?.displayName ?? "不明")
             }, action: action)
+    }
+}
+
+private struct OtherEvents: View {
+    @ObservedObject var inbox: Inbox
+    @State private var search = ""
+    @State private var preview: SortPreview?
+
+    var body: some View {
+        let shown = Set(inbox.recommended.compactMap { $0.first?.eventKey })
+        let groups = inbox.pending.filter { group in
+            guard let item = group.first, !shown.contains(item.eventKey) else { return false }
+            return search.isEmpty || (item.original?.title ?? "").localizedStandardContains(search)
+        }
+        List {
+            Section("未仕分けの予定 · 過去7日〜90日先") {
+                ForEach(groups, id: \.first?.eventKey) { group in
+                    if let first = group.first {
+                        let row = first.row
+                        Button {
+                            preview = SortPreview.make(group, inbox: inbox, action: "busy")
+                        } label: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(row["title"] ?? "").foregroundStyle(.primary)
+                                Text(row["time"] ?? "").font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("その他の予定")
+        .searchable(text: $search, prompt: "件名で検索")
+        .sheet(item: $preview) { data in
+            SortConfirmation(data: data) { actions in
+                preview = nil
+                inbox.apply(actions)
+            }
+        }
     }
 }
 
