@@ -1,0 +1,384 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1FE6388BACAD3DB3894277BC /* AgendaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 609EBA4979CA9CB5BA478DC7 /* AgendaView.swift */; };
+		4BE85ECC98BD1B88A53B7065 /* SharePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 372FA64F42CAA058AFE7972D /* SharePolicy.swift */; };
+		8C5D5F920BE251E13A62184C /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4A470E3953D21FE418C8D02 /* Inbox.swift */; };
+		C40C498EE5973C46C528A6EC /* PolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148149600DFDD0F28A19785A /* PolicyTests.swift */; };
+		CE9A531FA78456A0EE237F41 /* SharePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 372FA64F42CAA058AFE7972D /* SharePolicy.swift */; };
+		FAE7CDAFE1731FC0935EA16A /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = E105B0FC33710AB0A729D924 /* App.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		148149600DFDD0F28A19785A /* PolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolicyTests.swift; sourceTree = "<group>"; };
+		372FA64F42CAA058AFE7972D /* SharePolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePolicy.swift; sourceTree = "<group>"; };
+		546C69B3705D4219716EA07B /* PolicyTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PolicyTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		609EBA4979CA9CB5BA478DC7 /* AgendaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaView.swift; sourceTree = "<group>"; };
+		CBC19A137098752443ABE7E3 /* OurCalendar.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OurCalendar.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E105B0FC33710AB0A729D924 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		E4A470E3953D21FE418C8D02 /* Inbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inbox.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		C55CFF2EF24193E2402A3374 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				CBC19A137098752443ABE7E3 /* OurCalendar.app */,
+				546C69B3705D4219716EA07B /* PolicyTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		C847BAC8488C7EBB071FBC62 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				148149600DFDD0F28A19785A /* PolicyTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		F62B499BF5E45BE3DF182D3F = {
+			isa = PBXGroup;
+			children = (
+				FE0F1744263B658AFF489CF1 /* OurCalendar */,
+				C847BAC8488C7EBB071FBC62 /* Tests */,
+				C55CFF2EF24193E2402A3374 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		FE0F1744263B658AFF489CF1 /* OurCalendar */ = {
+			isa = PBXGroup;
+			children = (
+				609EBA4979CA9CB5BA478DC7 /* AgendaView.swift */,
+				E105B0FC33710AB0A729D924 /* App.swift */,
+				E4A470E3953D21FE418C8D02 /* Inbox.swift */,
+				372FA64F42CAA058AFE7972D /* SharePolicy.swift */,
+			);
+			path = OurCalendar;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		330FA946B8BA7328C81EF36A /* PolicyTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 556AB288ADF047BEB1896010 /* Build configuration list for PBXNativeTarget "PolicyTests" */;
+			buildPhases = (
+				76AB37DA5E5B8B1DC822E3CD /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PolicyTests;
+			packageProductDependencies = (
+			);
+			productName = PolicyTests;
+			productReference = 546C69B3705D4219716EA07B /* PolicyTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		4370B64DC63B01149D84806B /* OurCalendar */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 07A72EAA702BC8FF431A0A84 /* Build configuration list for PBXNativeTarget "OurCalendar" */;
+			buildPhases = (
+				860A220F8F86D6A99397B7FA /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OurCalendar;
+			packageProductDependencies = (
+			);
+			productName = OurCalendar;
+			productReference = CBC19A137098752443ABE7E3 /* OurCalendar.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AAC3511C922D805A59F0A452 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 5C7126CF4DB5BD0170FF5852 /* Build configuration list for PBXProject "OurCalendar" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = F62B499BF5E45BE3DF182D3F;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = C55CFF2EF24193E2402A3374 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4370B64DC63B01149D84806B /* OurCalendar */,
+				330FA946B8BA7328C81EF36A /* PolicyTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		76AB37DA5E5B8B1DC822E3CD /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C40C498EE5973C46C528A6EC /* PolicyTests.swift in Sources */,
+				CE9A531FA78456A0EE237F41 /* SharePolicy.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		860A220F8F86D6A99397B7FA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1FE6388BACAD3DB3894277BC /* AgendaView.swift in Sources */,
+				FAE7CDAFE1731FC0935EA16A /* App.swift in Sources */,
+				8C5D5F920BE251E13A62184C /* Inbox.swift in Sources */,
+				4BE85ECC98BD1B88A53B7065 /* SharePolicy.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		0CE9688DE26EBA310C575409 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		0F846A85D71C664DF00F779D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.entaku.ourcalendar.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		17631D93445E7B43DDBB00F6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_KEY_CFBundleDisplayName = "みんなのカレンダー";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "選択した個人予定を読み、指定した共有カレンダーにコピー・更新・削除します。";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.entaku.ourcalendar;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		33356E59F264EBAFCC70E1D2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.entaku.ourcalendar.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		566732A49221E31E0FD5DEA7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CURRENT_PROJECT_VERSION = 1;
+				INFOPLIST_KEY_CFBundleDisplayName = "みんなのカレンダー";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "選択した個人予定を読み、指定した共有カレンダーにコピー・更新・削除します。";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.entaku.ourcalendar;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		98C0EEE0DC6E6CC099D11218 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		07A72EAA702BC8FF431A0A84 /* Build configuration list for PBXNativeTarget "OurCalendar" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				566732A49221E31E0FD5DEA7 /* Debug */,
+				17631D93445E7B43DDBB00F6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		556AB288ADF047BEB1896010 /* Build configuration list for PBXNativeTarget "PolicyTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				33356E59F264EBAFCC70E1D2 /* Debug */,
+				0F846A85D71C664DF00F779D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5C7126CF4DB5BD0170FF5852 /* Build configuration list for PBXProject "OurCalendar" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				98C0EEE0DC6E6CC099D11218 /* Debug */,
+				0CE9688DE26EBA310C575409 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = AAC3511C922D805A59F0A452 /* Project object */;
+}

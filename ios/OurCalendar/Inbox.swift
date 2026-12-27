@@ -1,0 +1,235 @@
+import SwiftUI
+import EventKit
+import UserNotifications
+import CryptoKit
+
+struct Settings: Codable {
+    var source = ""
+    var targets: [String] = []
+    var notify = false
+    var links: [String: Link] = [:]
+}
+
+private func digest(_ values: String...) -> String {
+    let data = Data(values.map { "\($0.utf8.count):\($0)" }.joined().utf8)
+    return Data(SHA256.hash(data: data)).base64EncodedString()
+}
+
+private func revision(_ event: EKEvent, mode: String) -> String {
+    let fields = CopyFields(mode: mode, title: event.title ?? "", location: event.location)
+    return digest(fields.title, fields.location ?? "", String(event.startDate.timeIntervalSince1970),
+                  String(event.endDate.timeIntervalSince1970), String(event.isAllDay),
+                  event.timeZone?.identifier ?? "")
+}
+
+private func fingerprint(_ event: EKEvent) -> String? {
+    guard !event.hasRecurrenceRules, !event.hasAttendees, !event.isDetached,
+          event.notes?.isEmpty != false, event.url == nil, event.status != .canceled else { return nil }
+    return digest(event.calendar.calendarIdentifier, event.calendarItemIdentifier,
+                  revision(event, mode: "detail"), String(describing: event.creationDate),
+                  String(describing: event.lastModifiedDate?.timeIntervalSince1970), String(event.availability.rawValue),
+                  String(describing: event.alarms?.map { [$0.relativeOffset, $0.absoluteDate?.timeIntervalSince1970] }))
+}
+
+private func failure(_ reason: String) -> NSError {
+    NSError(domain: "DeviceShare", code: 1, userInfo: [NSLocalizedDescriptionKey: reason])
+}
+
+struct Entry {
+    let id: String
+    let target: String
+    let original: EKEvent?
+    let copy: EKEvent?
+    let status: String
+    let mode: String
+
+    // Reject stale confirmations, including an original edited while the dialog was open.
+    var key: String {
+        digest(id, status, mode, original.map { revision($0, mode: "detail") } ?? "",
+               copy.flatMap(fingerprint) ?? "")
+    }
+
+    var row: [String: String] {
+        let event = original ?? copy
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ja_JP")
+        formatter.dateFormat = event?.isAllDay == true ? "M/d(E)" : "M/d(E) HH:mm"
+        var time = ""
+        if let start = event?.startDate, let end = event?.endDate {
+            if event?.isAllDay == true {
+                time = formatter.string(from: start) + "〜" + formatter.string(from: end.addingTimeInterval(-1)) + " 終日"
+            } else {
+                time = formatter.string(from: start) + "〜" + formatter.string(from: end)
+            }
+        }
+        return ["title": event?.title ?? "元の予定を確認できません", "time": time]
+    }
+}
+
+@MainActor final class Inbox: ObservableObject {
+    let store = EKEventStore()
+    let center = UNUserNotificationCenter.current()
+    let reminder = "ourcalendar.pending"
+    let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("device-share.json")
+    var settings = Settings()
+    @Published var rows: [Entry] = []
+    @Published var lists: [EKCalendar] = []
+    @Published var error: String?
+    @Published var authorized = false
+
+    func save() throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(settings).write(to: file, options: [.atomic, .completeFileProtection])
+    }
+
+    func entries(in store: EKEventStore) -> [Entry] {
+        let source = settings.source
+        guard store.calendar(withIdentifier: source) != nil, !settings.targets.isEmpty else { return [] }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let from = calendar.date(byAdding: .day, value: -7, to: today)!
+        let until = calendar.date(byAdding: .day, value: 91, to: today)!
+        func events(_ id: String) -> [EKEvent] {
+            guard let list = store.calendar(withIdentifier: id) else { return [] }
+            return store.events(matching: store.predicateForEvents(withStart: from, end: until, calendars: [list]))
+                .filter { $0.status != .canceled }
+        }
+        let originals = events(source)
+        var result: [Entry] = []
+        for target in settings.targets {
+            guard store.calendar(withIdentifier: target)?.allowsContentModifications == true else { continue }
+            let existing = Dictionary(grouping: events(target), by: { $0.startDate! })
+            var seen = Set<String>()
+            for event in originals {
+                let recurring = event.hasRecurrenceRules || event.isDetached
+                let occurrence = recurring ? String((event.occurrenceDate ?? event.startDate).timeIntervalSince1970) : ""
+                let id = digest(source, target, event.calendarItemIdentifier, occurrence)
+                guard seen.insert(id).inserted else { continue }
+                let link = settings.links[id]
+                let copy = link?.copyID.flatMap { store.calendarItem(withIdentifier: $0) as? EKEvent }
+                let duplicate = (existing[event.startDate] ?? []).contains {
+                    $0.calendarItemIdentifier != link?.copyID && $0.startDate == event.startDate &&
+                    $0.endDate == event.endDate && ($0.title == event.title || $0.title == "予定あり")
+                }
+                let status = SharePolicy.status(link: link, revision: revision(event, mode: link?.mode ?? "detail"),
+                                                copy: copy.flatMap(fingerprint), duplicate: duplicate)
+                result.append(Entry(id: id, target: target, original: event, copy: copy,
+                                    status: status, mode: link?.mode ?? ""))
+            }
+            for (id, link) in settings.links where link.source == source && link.target == target
+                && link.end > from && link.start < until && !seen.contains(id) && link.mode != "private" {
+                let copy = link.copyID.flatMap { store.calendarItem(withIdentifier: $0) as? EKEvent }
+                let moved = (store.calendarItem(withIdentifier: link.original) as? EKEvent).map {
+                    $0.calendar.calendarIdentifier != source || $0.startDate >= until || $0.endDate <= from
+                } ?? false
+                let status = moved ? "conflict" : SharePolicy.status(
+                    link: link, revision: nil, copy: copy.flatMap(fingerprint), duplicate: false)
+                result.append(Entry(id: id, target: target, original: nil, copy: copy,
+                                    status: status, mode: link.mode))
+            }
+        }
+        return result
+    }
+
+    var source: EKCalendar? { lists.first { $0.calendarIdentifier == settings.source } }
+    var targets: [EKCalendar] {
+        lists.filter { settings.targets.contains($0.calendarIdentifier) && $0.allowsContentModifications }
+    }
+
+    func refresh() {
+        authorized = EKEventStore.authorizationStatus(for: .event) == .fullAccess
+        rows = []
+        lists = []
+        guard authorized else { return }
+        do {
+            if FileManager.default.fileExists(atPath: file.path) {
+                settings = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: file))
+            }
+            lists = store.calendars(for: .event)
+            rows = entries(in: store)
+        } catch {
+            self.error = "仕分け履歴を読み込めません。\(error.localizedDescription)"
+        }
+    }
+
+    func configure(source: String, targets: [String], notify: Bool) async {
+        do {
+            guard !targets.contains(source), !targets.isEmpty,
+                  store.calendar(withIdentifier: source) != nil,
+                  targets.allSatisfy({ store.calendar(withIdentifier: $0)?.allowsContentModifications == true })
+            else { throw failure("個人用と書き込み可能な共有先を選び直してください。") }
+            if notify {
+                guard try await center.requestAuthorization(options: [.alert, .sound]) else {
+                    throw failure("通知が許可されていません。設定アプリで許可するか通知をオフにしてください。")
+                }
+            }
+            let previous = settings
+            settings.source = source
+            settings.targets = targets
+            settings.notify = notify
+            do { try save() } catch { settings = previous; throw error }
+            refresh()
+            center.removePendingNotificationRequests(withIdentifiers: [reminder])
+            if notify {
+                let content = UNMutableNotificationContent()
+                content.title = "共有し忘れはありませんか？"
+                content.body = "今日の予定を開いて仕分けを確認しましょう。"
+                content.sound = .default
+                let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 9, minute: 0), repeats: true)
+                try await center.add(UNNotificationRequest(identifier: reminder, content: content, trigger: trigger))
+            }
+        } catch { self.error = error.localizedDescription }
+    }
+
+    func apply(key: String, action: String) {
+        defer { refresh() }
+        do {
+            // Re-read from an independent store so the agenda keeps valid EventKit objects.
+            let store = EKEventStore()
+            guard EKEventStore.authorizationStatus(for: .event) == .fullAccess,
+                  let item = entries(in: store).first(where: { $0.key == key }),
+                  SharePolicy.allows(action, status: item.status),
+                  let calendar = store.calendar(withIdentifier: item.target),
+                  calendar.allowsContentModifications, item.target != settings.source else {
+                throw failure("予定または権限が変わりました。内容を再確認してください。")
+            }
+            if let copy = item.copy {
+                guard copy.calendar.calendarIdentifier == item.target,
+                      let stamp = fingerprint(copy), stamp == settings.links[item.id]?.fingerprint else {
+                    throw failure("共有先で変更されました。操作を中止しました。")
+                }
+            }
+            if action == "remove" || action == "private", let copy = item.copy {
+                try store.remove(copy, span: .thisEvent)
+            }
+            guard let original = item.original else {
+                settings.links.removeValue(forKey: item.id)
+                try save()
+                return
+            }
+            var link = Link(source: settings.source, target: item.target, original: original.calendarItemIdentifier,
+                            start: original.startDate, end: original.endDate, mode: action,
+                            revision: revision(original, mode: action))
+            if action != "private" {
+                let fields = CopyFields(mode: action, title: original.title ?? "", location: original.location)
+                let copy = item.copy ?? EKEvent(eventStore: store)
+                copy.calendar = calendar
+                copy.title = fields.title
+                copy.structuredLocation = nil
+                copy.location = fields.location
+                copy.isAllDay = original.isAllDay
+                copy.timeZone = original.timeZone
+                copy.startDate = original.startDate
+                copy.endDate = original.endDate
+                try store.save(copy, span: .thisEvent)
+                link.copyID = copy.calendarItemIdentifier
+                link.fingerprint = fingerprint(copy)
+            }
+            settings.links[item.id] = link
+            try save()
+        } catch {
+            self.error = "処理を完了できませんでした。共有先をご確認ください。\n\(error.localizedDescription)"
+        }
+    }
+}
