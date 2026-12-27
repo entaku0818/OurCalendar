@@ -53,3 +53,17 @@ final class PolicyTests: XCTestCase {
         XCTAssertEqual(SharePolicy.status(link: nil, revision: "a", copy: nil, duplicate: false), "new")
     }
 }
+
+extension PolicyTests {
+    func testOnlyNewDestinationsGroupedByOccurrence() {
+        let today = Date(timeIntervalSince1970: 100)
+        let states = ["new", "busy", "detail", "private", "missing", "duplicate", "conflict", "changed", "new"]
+        var items = states.enumerated().map { index, status in
+            PendingItem(event: "a", status: status, start: today, index: index)
+        }
+        items.append(PendingItem(event: "past", status: "new", start: today.addingTimeInterval(-1), index: 9))
+        items.append(PendingItem(event: "next", status: "new", start: today.addingTimeInterval(1), index: 10))
+        XCTAssertEqual(PendingItem.groups(items, today: today), [[0, 8], [10], [9]])
+        XCTAssertTrue(PendingItem.groups(items.filter { $0.status != "new" }, today: today).isEmpty)
+    }
+}

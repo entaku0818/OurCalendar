@@ -36,6 +36,7 @@ private func failure(_ reason: String) -> NSError {
 }
 
 struct Entry {
+    let eventKey: String
     let id: String
     let target: String
     let original: EKEvent?
@@ -78,6 +79,15 @@ struct Entry {
     @Published var error: String?
     @Published var authorized = false
 
+    var pending: [[Entry]] {
+        let items = rows.enumerated().compactMap { index, entry -> PendingItem? in
+            guard let start = entry.original?.startDate else { return nil }
+            return PendingItem(event: entry.eventKey, status: entry.status, start: start, index: index)
+        }
+        return PendingItem.groups(items, today: Calendar.current.startOfDay(for: Date()))
+            .map { indices in indices.map { rows[$0] } }
+    }
+
     func save() throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try JSONEncoder().encode(settings).write(to: file, options: [.atomic, .completeFileProtection])
@@ -114,7 +124,8 @@ struct Entry {
                 }
                 let status = SharePolicy.status(link: link, revision: revision(event, mode: link?.mode ?? "detail"),
                                                 copy: copy.flatMap(fingerprint), duplicate: duplicate)
-                result.append(Entry(id: id, target: target, original: event, copy: copy,
+                result.append(Entry(eventKey: digest(source, event.calendarItemIdentifier, occurrence),
+                                    id: id, target: target, original: event, copy: copy,
                                     status: status, mode: link?.mode ?? ""))
             }
             for (id, link) in settings.links where link.source == source && link.target == target
@@ -125,7 +136,7 @@ struct Entry {
                 } ?? false
                 let status = moved ? "conflict" : SharePolicy.status(
                     link: link, revision: nil, copy: copy.flatMap(fingerprint), duplicate: false)
-                result.append(Entry(id: id, target: target, original: nil, copy: copy,
+                result.append(Entry(eventKey: id, id: id, target: target, original: nil, copy: copy,
                                     status: status, mode: link.mode))
             }
         }
@@ -183,53 +194,69 @@ struct Entry {
     }
 
     func apply(key: String, action: String) {
+        apply([key: action])
+    }
+
+    func apply(_ decisions: [String: String]) {
         defer { refresh() }
         do {
             // Re-read from an independent store so the agenda keeps valid EventKit objects.
             let store = EKEventStore()
-            guard EKEventStore.authorizationStatus(for: .event) == .fullAccess,
-                  let item = entries(in: store).first(where: { $0.key == key }),
-                  SharePolicy.allows(action, status: item.status),
-                  let calendar = store.calendar(withIdentifier: item.target),
-                  calendar.allowsContentModifications, item.target != settings.source else {
-                throw failure("予定または権限が変わりました。内容を再確認してください。")
+            guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else {
+                throw failure("カレンダーへのアクセスを許可してください。")
             }
-            if let copy = item.copy {
-                guard copy.calendar.calendarIdentifier == item.target,
-                      let stamp = fingerprint(copy), stamp == settings.links[item.id]?.fingerprint else {
-                    throw failure("共有先で変更されました。操作を中止しました。")
+            let selected = entries(in: store).filter { decisions[$0.key] != nil }
+            guard let first = selected.first, selected.count == decisions.count,
+                  selected.allSatisfy({ $0.eventKey == first.eventKey }) else {
+                throw failure("予定が変わりました。内容を再確認してください。")
+            }
+            for item in selected {
+                guard let action = decisions[item.key], SharePolicy.allows(action, status: item.status),
+                      let calendar = store.calendar(withIdentifier: item.target),
+                      calendar.allowsContentModifications, item.target != settings.source else {
+                    throw failure("予定または権限が変わりました。内容を再確認してください。")
                 }
+                try reflect(item, action: action, calendar: calendar, store: store)
             }
-            if action == "remove" || action == "private", let copy = item.copy {
-                try store.remove(copy, span: .thisEvent)
-            }
-            guard let original = item.original else {
-                settings.links.removeValue(forKey: item.id)
-                try save()
-                return
-            }
-            var link = Link(source: settings.source, target: item.target, original: original.calendarItemIdentifier,
-                            start: original.startDate, end: original.endDate, mode: action,
-                            revision: revision(original, mode: action))
-            if action != "private" {
-                let fields = CopyFields(mode: action, title: original.title ?? "", location: original.location)
-                let copy = item.copy ?? EKEvent(eventStore: store)
-                copy.calendar = calendar
-                copy.title = fields.title
-                copy.structuredLocation = nil
-                copy.location = fields.location
-                copy.isAllDay = original.isAllDay
-                copy.timeZone = original.timeZone
-                copy.startDate = original.startDate
-                copy.endDate = original.endDate
-                try store.save(copy, span: .thisEvent)
-                link.copyID = copy.calendarItemIdentifier
-                link.fingerprint = fingerprint(copy)
-            }
-            settings.links[item.id] = link
-            try save()
         } catch {
             self.error = "処理を完了できませんでした。共有先をご確認ください。\n\(error.localizedDescription)"
         }
+    }
+
+    private func reflect(_ item: Entry, action: String, calendar: EKCalendar, store: EKEventStore) throws {
+        if let copy = item.copy {
+            guard copy.calendar.calendarIdentifier == item.target,
+                  let stamp = fingerprint(copy), stamp == settings.links[item.id]?.fingerprint else {
+                throw failure("共有先で変更されました。操作を中止しました。")
+            }
+        }
+        if action == "remove" || action == "private", let copy = item.copy {
+            try store.remove(copy, span: .thisEvent)
+        }
+        guard let original = item.original else {
+            settings.links.removeValue(forKey: item.id)
+            try save()
+            return
+        }
+        var link = Link(source: settings.source, target: item.target, original: original.calendarItemIdentifier,
+                        start: original.startDate, end: original.endDate, mode: action,
+                        revision: revision(original, mode: action))
+        if action != "private" {
+            let fields = CopyFields(mode: action, title: original.title ?? "", location: original.location)
+            let copy = item.copy ?? EKEvent(eventStore: store)
+            copy.calendar = calendar
+            copy.title = fields.title
+            copy.structuredLocation = nil
+            copy.location = fields.location
+            copy.isAllDay = original.isAllDay
+            copy.timeZone = original.timeZone
+            copy.startDate = original.startDate
+            copy.endDate = original.endDate
+            try store.save(copy, span: .thisEvent)
+            link.copyID = copy.calendarItemIdentifier
+            link.fingerprint = fingerprint(copy)
+        }
+        settings.links[item.id] = link
+        try save()
     }
 }

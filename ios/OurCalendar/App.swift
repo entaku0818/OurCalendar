@@ -32,7 +32,7 @@ struct OurCalendarApp: App {
                     TabView {
                         NavigationStack { QueueView(inbox: inbox) }
                             .tabItem { Label("仕分け", systemImage: "tray") }
-                            .badge(inbox.rows.filter { $0.status == "new" }.count)
+                            .badge(inbox.pending.count)
                         NavigationStack {
                             AgendaView(store: inbox.store, source: source, targets: inbox.targets, onChange: inbox.refresh)
                         }.tabItem { Label("予定", systemImage: "calendar") }
@@ -121,40 +121,22 @@ private struct Decision: Identifiable {
     let explanation: String
 }
 
-struct QueueView: View {
+private struct HistoryView: View {
     @ObservedObject var inbox: Inbox
     @State private var decision: Decision?
-    @State private var all = false
-    @State private var group = ""
-
-    var visible: [Entry] {
-        inbox.rows.filter { (group.isEmpty || group == $0.target) && (all || !["private","busy","detail"].contains($0.status)) }
-    }
 
     var body: some View {
         List {
-            Section {
-                Picker("共有先", selection: $group) {
-                    Text("すべて").tag("")
-                    ForEach(inbox.targets, id: \.calendarIdentifier) { Text($0.displayName).tag($0.calendarIdentifier) }
-                }
-                Picker("表示", selection: $all) {
-                    Text("要確認").tag(false)
-                    Text("仕分け済みも表示").tag(true)
-                }.pickerStyle(.segmented)
-            } footer: { Text("右にスワイプで詳細・時間のみ、左で非公開。過去7日〜90日先。繰り返し予定は1回ずつ仕分けます。") }
-            if inbox.targets.count < inbox.settings.targets.count {
-                Text("利用できない共有先があります。設定をご確認ください。").foregroundStyle(.orange)
+            Section("変更・削除の確認") {
+                ForEach(inbox.rows.filter { ["changed", "missing", "conflict", "duplicate"].contains($0.status) },
+                        id: \.id) { card($0) }
             }
-            if visible.isEmpty {
-                ContentUnavailableView("対象の予定はありません", systemImage: "checkmark.circle")
-            }
-            ForEach(visible, id: \.id) { item in
-                card(item)
+            Section("仕分け済み") {
+                ForEach(inbox.rows.filter { ["private", "detail", "busy"].contains($0.status) },
+                        id: \.id) { card($0) }
             }
         }
-        .navigationTitle("予定の仕分け")
-        .onChange(of: inbox.settings.targets) { if !inbox.settings.targets.contains(group) { group = "" } }
+        .navigationTitle("変更と履歴")
         .refreshable { await MainActor.run { inbox.refresh() } }
         .alert(item: $decision) { choice in
             Alert(title: Text(labels[choice.action] ?? ""), message: Text(choice.explanation),
@@ -209,6 +191,150 @@ struct QueueView: View {
                 decision = Decision(id: entry.key, action: action,
                     explanation: [name, row["title"] ?? "", row["time"] ?? "", info].joined(separator: "\n"))
             }.tint(action == "busy" ? .blue : .teal)
+        }
+    }
+}
+
+private struct SortPreview: Identifiable {
+    let id = UUID()
+    let title: String
+    let time: String
+    let location: String
+    let destinations: [(key: String, name: String)]
+    let action: String
+}
+
+private struct QueueView: View {
+    @ObservedObject var inbox: Inbox
+    @State private var preview: SortPreview?
+    @GestureState private var offset: CGFloat = 0
+
+    var body: some View {
+        let pending = inbox.pending
+        let changes = inbox.rows.filter { ["changed", "missing", "conflict"].contains($0.status) }.count
+        ScrollView {
+            VStack(spacing: 20) {
+                if inbox.targets.count < inbox.settings.targets.count {
+                    Text("一部のカレンダーを確認できません。設定をご確認ください。").foregroundStyle(.orange)
+                }
+                if let group = pending.first, let entry = group.first {
+                    Text("残り \(pending.count) 件").font(.headline).foregroundStyle(.secondary)
+                    eventCard(entry, group: group).id(entry.eventKey)
+                    HStack {
+                        Button("← 共有しない") { choose(group, "private") }
+                            .tint(.secondary).buttonStyle(.bordered)
+                        Spacer()
+                        Button("共有する →") { choose(group, "detail") }
+                            .buttonStyle(.borderedProminent)
+                    }
+                    Button("時間だけ共有する") { choose(group, "busy") }
+                        .buttonStyle(.bordered)
+                } else {
+                    ContentUnavailableView("未仕分けの予定はありません", systemImage: "checkmark.circle",
+                        description: Text("過去7日から90日先までを確認しました。"))
+                }
+                Divider()
+                NavigationLink {
+                    HistoryView(inbox: inbox)
+                } label: {
+                    HStack {
+                        Label("変更と履歴", systemImage: "clock.arrow.circlepath")
+                        Spacer()
+                        if changes > 0 { Text("要確認 \(changes) 件") }
+                        Image(systemName: "chevron.right")
+                    }
+                }
+            }.padding(20)
+        }
+        .navigationTitle("予定の仕分け")
+        .refreshable { await MainActor.run { inbox.refresh() } }
+        .sheet(item: $preview) { data in
+            SortConfirmation(data: data) { actions in
+                preview = nil
+                inbox.apply(actions)
+            }
+        }
+    }
+
+    private func eventCard(_ entry: Entry, group: [Entry]) -> some View {
+        let row = entry.row
+        return VStack(alignment: .leading, spacing: 16) {
+            Label(row["time"] ?? "", systemImage: "calendar")
+                .font(.headline).foregroundStyle(.teal)
+            Text(row["title"] ?? "").font(.title.bold())
+            if let location = entry.original?.location, !location.isEmpty {
+                Label(location, systemImage: "mappin.and.ellipse").foregroundStyle(.secondary)
+            }
+            Text(abs(offset) < 40 ? "左右にフリックして選択" : offset > 0 ? "共有する" : "共有しない")
+                .font(.subheadline).foregroundStyle(.secondary).padding(.top, 20)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, minHeight: 250, alignment: .leading)
+        .background(.background, in: RoundedRectangle(cornerRadius: 24))
+        .shadow(color: .black.opacity(0.10), radius: 14, y: 5)
+        .contentShape(Rectangle())
+        .rotationEffect(.degrees(Double(offset) / 28))
+        .offset(x: offset)
+        .simultaneousGesture(DragGesture(minimumDistance: 16)
+            .updating($offset) { drag, value, _ in
+                if abs(drag.translation.width) > abs(drag.translation.height) { value = drag.translation.width }
+            }
+            .onEnded { drag in
+                let dx = drag.translation.width
+                guard abs(dx) >= 55, abs(dx) > abs(drag.translation.height) else { return }
+                choose(group, dx > 0 ? "detail" : "private")
+            })
+    }
+
+    private func choose(_ group: [Entry], _ action: String) {
+        guard let first = group.first else { return }
+        let row = first.row
+        preview = SortPreview(title: row["title"] ?? "", time: row["time"] ?? "",
+            location: first.original?.location ?? "",
+            destinations: group.map { item in
+                (item.key, inbox.targets.first { $0.calendarIdentifier == item.target }?.displayName ?? "不明")
+            }, action: action)
+    }
+}
+
+private struct SortConfirmation: View {
+    let data: SortPreview
+    let confirm: ([String: String]) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var choices: [String: String] = [:]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(data.title).font(.headline)
+                    Text(data.time)
+                    if !data.location.isEmpty { Text(data.location) }
+                }
+                Section {
+                    ForEach(data.destinations, id: \.key) { destination in
+                        VStack(alignment: .leading) {
+                            Text(destination.name).font(.subheadline)
+                            Picker("共有範囲", selection: Binding(
+                                get: { choices[destination.key] ?? data.action },
+                                set: { choices[destination.key] = $0 }
+                            )) {
+                                Text("詳細").tag("detail")
+                                Text("時間だけ").tag("busy")
+                                Text("共有しない").tag("private")
+                            }.pickerStyle(.segmented)
+                        }
+                    }
+                } header: { Text("共有先と内容") } footer: {
+                    Text("詳細は件名・場所・日時、時間だけの場合は「予定あり」と日時を登録します。「共有しない」を選ぶと登録せず仕分けを完了します。")
+                }
+                Button("この内容で確定") {
+                    confirm(Dictionary(uniqueKeysWithValues: data.destinations.map { ($0.key, choices[$0.key] ?? data.action) }))
+                }.frame(maxWidth: .infinity).buttonStyle(.borderedProminent)
+            }
+            .navigationTitle("仕分けの確認")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("戻る") { dismiss() } } }
         }
     }
 }

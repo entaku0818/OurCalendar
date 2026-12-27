@@ -46,3 +46,29 @@ enum SharePolicy {
             && ["detail", "busy", "private"].contains(action)
     }
 }
+
+struct PendingItem {
+    let event: String
+    let status: String
+    let start: Date
+    let index: Int
+
+    static func groups(_ items: [Self], today: Date) -> [[Int]] {
+        let sorted = items.filter { $0.status == "new" }.sorted {
+            let past = $0.start < today
+            if past != ($1.start < today) { return !past }
+            return past ? $0.start > $1.start : $0.start < $1.start
+        }
+        var positions: [String: Int] = [:]
+        var result: [[Int]] = []
+        for item in sorted {
+            if let position = positions[item.event] {
+                result[position].append(item.index)
+            } else {
+                positions[item.event] = result.count
+                result.append([item.index])
+            }
+        }
+        return result
+    }
+}
