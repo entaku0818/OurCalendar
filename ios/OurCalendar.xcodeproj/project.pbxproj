@@ -10,6 +10,7 @@
 		13854D158A7ED3F655EF6B5E /* LocalClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7708CEA1E8F3C8502E3A754A /* LocalClassifier.swift */; };
 		1FE6388BACAD3DB3894277BC /* AgendaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 609EBA4979CA9CB5BA478DC7 /* AgendaView.swift */; };
 		4BE85ECC98BD1B88A53B7065 /* SharePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 372FA64F42CAA058AFE7972D /* SharePolicy.swift */; };
+		74E4A329B52F58AC9CDA2605 /* CardDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBCAD99888F94A6D590EA95C /* CardDesign.swift */; };
 		8C5D5F920BE251E13A62184C /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4A470E3953D21FE418C8D02 /* Inbox.swift */; };
 		C40C498EE5973C46C528A6EC /* PolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148149600DFDD0F28A19785A /* PolicyTests.swift */; };
 		CA34BF47EF75B9DBB25CA35D /* Recommendation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A95EB669A1D4C88C98E26FD /* Recommendation.swift */; };
@@ -28,6 +29,7 @@
 		CBC19A137098752443ABE7E3 /* OurCalendar.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OurCalendar.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E105B0FC33710AB0A729D924 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		E4A470E3953D21FE418C8D02 /* Inbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inbox.swift; sourceTree = "<group>"; };
+		EBCAD99888F94A6D590EA95C /* CardDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDesign.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -62,6 +64,7 @@
 			children = (
 				609EBA4979CA9CB5BA478DC7 /* AgendaView.swift */,
 				E105B0FC33710AB0A729D924 /* App.swift */,
+				EBCAD99888F94A6D590EA95C /* CardDesign.swift */,
 				E4A470E3953D21FE418C8D02 /* Inbox.swift */,
 				7708CEA1E8F3C8502E3A754A /* LocalClassifier.swift */,
 				9A95EB669A1D4C88C98E26FD /* Recommendation.swift */,
@@ -155,6 +158,7 @@
 			files = (
 				1FE6388BACAD3DB3894277BC /* AgendaView.swift in Sources */,
 				FAE7CDAFE1731FC0935EA16A /* App.swift in Sources */,
+				74E4A329B52F58AC9CDA2605 /* CardDesign.swift in Sources */,
 				8C5D5F920BE251E13A62184C /* Inbox.swift in Sources */,
 				13854D158A7ED3F655EF6B5E /* LocalClassifier.swift in Sources */,
 				D09CD453F454E2CC147145DB /* Recommendation.swift in Sources */,

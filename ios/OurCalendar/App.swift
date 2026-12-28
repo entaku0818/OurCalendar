@@ -11,9 +11,10 @@ struct OurCalendarApp: App {
             Group {
                 if !inbox.authorized {
                     ContentUnavailableView {
-                        Label("共有する予定を選ぶ", systemImage: "calendar.badge.checkmark")
+                        CalendarSky(hour: 9).frame(height: 145).clipShape(RoundedRectangle(cornerRadius: 24))
+                        Text("家族に伝える予定を選ぼう").font(.title2.bold())
                     } description: {
-                        Text("カレンダーへのフルアクセスが必要です。共有先を選んで確認するまで予定は書き込みません。")
+                        Text("カレンダーへのフルアクセスを許可すると、共有の候補が表示されます。最後に確定するまで予定は書き込みません。")
                     } actions: {
                         Button("カレンダーへのアクセスを許可") {
                             Task {
@@ -43,7 +44,7 @@ struct OurCalendarApp: App {
                     NavigationStack { Preferences(inbox: inbox) }
                 }
             }
-            .tint(.teal)
+            .tint(Color.iris)
             .environment(\.locale, Locale(identifier: "ja_JP"))
             .onChange(of: phase, initial: true) { _, value in
                 if value == .active { inbox.refresh() }
@@ -71,6 +72,10 @@ struct Preferences: View {
 
     var body: some View {
         Form {
+            Section {
+                Label("今日から7日間を中心に、1日最大5件を提案します。出張や宿泊は早めにお知らせします。", systemImage: "sparkles")
+                    .font(.subheadline)
+            } header: { Text("共有のおすすめ") }
             Section("読み込むカレンダー") {
                 Picker("個人用", selection: $source) {
                     Text("選択してください").tag("")
@@ -83,24 +88,42 @@ struct Preferences: View {
                 ForEach(inbox.lists.filter { $0.allowsContentModifications && $0.calendarIdentifier != source },
                         id: \.calendarIdentifier) { list in
                     let id = list.calendarIdentifier
-                    Toggle(list.displayName, isOn: Binding(get: { targets.contains(id) }, set: { active in
+                    Toggle(isOn: Binding(get: { targets.contains(id) }, set: { active in
                         if active { targets.insert(id) } else { targets.remove(id) }
-                    }))
+                    })) {
+                        HStack(spacing: 12) {
+                            Circle().fill(list.cgColor.map { Color(cgColor: $0) } ?? .iris).frame(width: 11, height: 11)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(list.title).font(.body.weight(.medium))
+                                Text("\(list.source?.title ?? "") · \(id.suffix(4))")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                 }
             } header: { Text("共有先・複数選択可") } footer: {
                 Text("標準カレンダーで家族などに共有済みのものを選んでください。共有相手は自動判別できません。相手のアプリは不要です。選択解除しても既存のコピーは残ります。")
             }
             Section {
-                Toggle("毎朝9時に共有確認を通知", isOn: $notify)
-                Button("設定を保存") {
+                Toggle(isOn: $notify) {
+                    Label("毎朝9時に通知", systemImage: "bell")
+                }
+            } footer: { Text("未仕分けがない日にも通知します。") }
+            Section {
+                Button {
                     saving = true
                     Task {
                         await inbox.configure(source: source, targets: Array(targets), notify: notify)
                         saving = false
                         if inbox.error == nil { inbox.error = "設定を保存しました。" }
                     }
-                }.disabled(source.isEmpty || targets.isEmpty || saving)
-            } footer: { Text("通知は未仕分けがない日にも届きます。") }
+                } label: {
+                    Text(saving ? "保存中…" : "設定を保存").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+                .disabled(source.isEmpty || targets.isEmpty || saving)
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            }
         }
         .navigationTitle("共有の設定")
         .onAppear {
@@ -149,7 +172,7 @@ private struct HistoryView: View {
         let row = entry.row
         let name = inbox.targets.first { $0.calendarIdentifier == entry.target }?.displayName ?? ""
         return VStack(alignment: .leading, spacing: 9) {
-            Text(name).font(.subheadline.bold()).foregroundStyle(.teal)
+            Text(name).font(.subheadline.bold()).foregroundStyle(Color.iris)
             Text(row["title"] ?? "").font(.headline)
             Text(row["time"] ?? "").font(.subheadline)
             Text(labels[entry.status] ?? "").font(.caption.bold()).foregroundStyle(.secondary)
@@ -190,7 +213,7 @@ private struct HistoryView: View {
                 }
                 decision = Decision(id: entry.key, action: action,
                     explanation: [name, row["title"] ?? "", row["time"] ?? "", info].joined(separator: "\n"))
-            }.tint(action == "busy" ? .blue : .teal)
+            }.tint(action == "busy" ? .blue : .iris)
         }
     }
 }
@@ -217,75 +240,75 @@ private struct QueueView: View {
                     }
                 }
                 if let group = pending.first, let entry = group.first {
-                    Text("今日のおすすめ　\(pending.count) 件").font(.headline).foregroundStyle(.secondary)
+                    HStack {
+                        Label("今日のおすすめ", systemImage: "sparkles")
+                            .font(.subheadline.bold()).foregroundStyle(Color.iris)
+                        Spacer()
+                        Text("残り \(pending.count) 件").font(.subheadline.bold())
+                    }
                     eventCard(entry, group: group).id(entry.eventKey)
-                    HStack {
-                        Button("← 共有しない") { choose(group, "private") }
-                            .tint(.secondary).buttonStyle(.bordered)
-                        Spacer()
-                        Button("共有する →") { choose(group, "detail") }
-                            .buttonStyle(.borderedProminent)
-                    }
-                    Button("時間だけ共有する") { choose(group, "busy") }
-                        .buttonStyle(.bordered)
+                    Decisions { choose(group, $0) }
+                    Text("左右にフリックして、最後にまとめて確認")
+                        .font(.footnote).foregroundStyle(.secondary)
                 } else if !inbox.analyzing {
-                    ContentUnavailableView("今のおすすめはありません", systemImage: "checkmark.circle",
-                        description: Text("その他の予定からも手動で共有できます。"))
-                }
-                Text("今後7日間を中心に、1日最大5件。出張や宿泊は早めに提案します。")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Divider()
-                NavigationLink {
-                    OtherEvents(inbox: inbox)
-                } label: {
-                    HStack {
-                        Label("その他の予定を見る", systemImage: "calendar")
-                        Spacer()
-                        Image(systemName: "chevron.right")
+                    VStack(spacing: 14) {
+                        CalendarSky(hour: Calendar.current.component(.hour, from: Date())).frame(height: 138)
+                            .overlay { Image(systemName: "checkmark.circle.fill").font(.system(size: 52))
+                                .symbolRenderingMode(.palette).foregroundStyle(Color.irisButton, .white) }
+                        Text(inbox.drafts.items.isEmpty ? "今のおすすめはありません" : "仕分けが終わりました")
+                            .font(.title3.bold()).padding(.top, 8)
+                        Text(inbox.drafts.items.isEmpty ? "新しい予定が入ったら、また確認しましょう。" : "内容を確認して、仕分けを確定してください。")
+                            .font(.subheadline).foregroundStyle(.secondary).padding(.bottom, 26)
                     }
-                }.disabled(other.isEmpty)
-                Divider()
-                NavigationLink {
-                    HistoryView(inbox: inbox)
-                } label: {
-                    HStack {
-                        Label("変更と履歴", systemImage: "clock.arrow.circlepath")
-                        Spacer()
-                        if changes > 0 { Text("要確認 \(changes) 件") }
-                        Image(systemName: "chevron.right")
-                    }
+                    .frame(maxWidth: .infinity)
+                    .background(Color.paper, in: RoundedRectangle(cornerRadius: 26))
+                    .clipShape(RoundedRectangle(cornerRadius: 26))
                 }
+                VStack(spacing: 0) {
+                    NavigationLink {
+                        OtherEvents(inbox: inbox)
+                    } label: {
+                        HStack {
+                            Label("その他の予定を見る", systemImage: "calendar")
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                        }
+                    }.padding(17).disabled(other.isEmpty).opacity(other.isEmpty ? 0.5 : 1)
+                    Divider()
+                    NavigationLink {
+                        HistoryView(inbox: inbox)
+                    } label: {
+                        HStack {
+                            Label("変更と履歴", systemImage: "clock.arrow.circlepath")
+                            Spacer()
+                            if changes > 0 { Text("要確認 \(changes) 件") }
+                            Image(systemName: "chevron.right")
+                        }
+                    }.padding(17)
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
+                .background(Color.paper, in: RoundedRectangle(cornerRadius: 20))
             }.padding(20)
         }
-        .navigationTitle("共有のおすすめ")
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle("予定の仕分け")
         .refreshable { await MainActor.run { inbox.refresh() } }
         .safeAreaInset(edge: .bottom) { DraftBar(inbox: inbox, reviewing: $reviewing) }
         .sheet(isPresented: $reviewing) { BatchReview(inbox: inbox) }
     }
 
     private func eventCard(_ entry: Entry, group: [Entry]) -> some View {
-        let row = entry.row
-        return VStack(alignment: .leading, spacing: 16) {
-            Label(row["time"] ?? "", systemImage: "calendar")
-                .font(.headline).foregroundStyle(.teal)
-            Text(row["title"] ?? "").font(.title.bold())
-            if let location = entry.original?.location, !location.isEmpty {
-                Label(location, systemImage: "mappin.and.ellipse").foregroundStyle(.secondary)
+        let event = entry.original
+        return PlanCard(start: event?.startDate ?? .now, end: event?.endDate ?? .now,
+                        allDay: event?.isAllDay ?? false, title: event?.title ?? "",
+                        location: event?.location ?? "", suggestion: inbox.suggestions[entry.eventKey])
+        .overlay {
+            if abs(offset) >= 55 {
+                Text(offset > 0 ? "共有する" : "共有しない").font(.headline)
+                    .foregroundStyle(.white).padding().background(Color.irisButton, in: Capsule())
             }
-            if let suggestion = inbox.suggestions[entry.eventKey] {
-                Label(suggestion.reason, systemImage: "lightbulb")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                if suggestion.timeOnly {
-                    Text("おすすめは「時間だけ共有」").font(.subheadline.bold()).foregroundStyle(.teal)
-                }
-            }
-            Text(abs(offset) < 40 ? "左右にフリックして選択" : offset > 0 ? "共有する" : "共有しない")
-                .font(.subheadline).foregroundStyle(.secondary).padding(.top, 20)
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, minHeight: 250, alignment: .leading)
-        .background(.background, in: RoundedRectangle(cornerRadius: 24))
-        .shadow(color: .black.opacity(0.10), radius: 14, y: 5)
         .contentShape(Rectangle())
         .rotationEffect(.degrees(Double(offset) / 28))
         .offset(x: offset)
@@ -302,7 +325,7 @@ private struct QueueView: View {
 
     private func choose(_ group: [Entry], _ action: String) {
         guard let item = SortPreview.make(group, inbox: inbox, action: action) else { return }
-        inbox.drafts.stage(item)
+        withAnimation(.snappy(duration: 0.24)) { inbox.drafts.stage(item) }
         if inbox.remaining.isEmpty { reviewing = true }
     }
 }
@@ -390,9 +413,9 @@ private struct BatchReview: View {
                 ForEach($inbox.drafts.items) { $item in
                     Section {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(item.title).font(.headline)
-                            Text(item.time)
-                            if !item.location.isEmpty { Text(item.location).foregroundStyle(.secondary) }
+                            Label(item.time, systemImage: "calendar").foregroundStyle(Color.iris).font(.subheadline.bold())
+                            Text(item.title).font(.title3.bold())
+                            if !item.location.isEmpty { Label(item.location, systemImage: "mappin.and.ellipse").foregroundStyle(.secondary).font(.subheadline) }
                         }
                         ForEach($item.destinations) { $destination in
                             VStack(alignment: .leading) {
@@ -410,14 +433,17 @@ private struct BatchReview: View {
                         }
                     }
                 }
+            }
+            .safeAreaInset(edge: .bottom) {
                 Button("\(inbox.drafts.items.count)件をまとめて確定") {
                     dismiss()
                     inbox.commitDrafts()
                 }
                 .disabled(inbox.drafts.items.isEmpty)
-                .frame(maxWidth: .infinity).buttonStyle(.borderedProminent)
+                .buttonStyle(.borderedProminent).controlSize(.large)
+                .frame(maxWidth: .infinity).padding().background(.regularMaterial)
             }
-            .navigationTitle("仕分けの最終確認")
+            .navigationTitle("仕分けの確認（\(inbox.drafts.items.count)件）")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("戻る") { dismiss() } } }
             .onChange(of: inbox.drafts.items.count) { if inbox.drafts.items.isEmpty { dismiss() } }
