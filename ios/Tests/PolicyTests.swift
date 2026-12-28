@@ -144,3 +144,19 @@ final class DraftTests: XCTestCase {
         XCTAssertEqual(batch.decisions, ["2a": "detail", "2b": "busy"])
     }
 }
+
+final class PreferenceSaveTests: XCTestCase {
+    func testBatchSavesWithoutOverlappingAccess() throws {
+        final class Owner { var settings = Settings() }
+        let owner = Owner()
+        owner.settings.source = "personal"
+        owner.settings.recordPreference(title: " Dinner ", target: "family", action: "detail")
+        owner.settings.recordPreference(title: "Dinner", target: "friends", action: "busy")
+        owner.settings.recordPreference(title: "dinner", target: "family", action: "private")
+        owner.settings.recordPreference(title: " ", target: "family", action: "busy")
+        let saved = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(owner.settings))
+        XCTAssertEqual(saved.preferences?.count, 2)
+        XCTAssertEqual(saved.preferences?[digest("personal", "family", "dinner")], "private")
+        XCTAssertEqual(saved.preferences?[digest("personal", "friends", "dinner")], "busy")
+    }
+}

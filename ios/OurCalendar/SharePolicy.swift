@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 
 struct CopyFields: Equatable {
     let title: String
@@ -109,4 +110,30 @@ struct DraftBatch {
             !item.destinations.allSatisfy { valid.contains($0.id) }
         }
     }
+}
+
+struct Settings: Codable {
+    var source = ""
+    var targets: [String] = []
+    var notify = false
+    var preferences: [String: String]?
+    var reviewedToday: [String: Date]?
+    var links: [String: Link] = [:]
+
+    func preferenceKey(title: String, target: String) -> String {
+        digest(source, target, title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+
+    mutating func recordPreference(title: String, target: String, action: String) {
+        guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        // Finish reading the source before taking mutable access to preferences.
+        let key = preferenceKey(title: title, target: target)
+        if preferences == nil { preferences = [:] }
+        preferences?[key] = action
+    }
+}
+
+func digest(_ values: String...) -> String {
+    let data = Data(values.map { "\($0.utf8.count):\($0)" }.joined().utf8)
+    return Data(SHA256.hash(data: data)).base64EncodedString()
 }

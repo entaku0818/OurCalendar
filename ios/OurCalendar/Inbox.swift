@@ -3,20 +3,6 @@ import EventKit
 import UserNotifications
 import CryptoKit
 
-struct Settings: Codable {
-    var source = ""
-    var targets: [String] = []
-    var notify = false
-    var preferences: [String: String]?
-    var reviewedToday: [String: Date]?
-    var links: [String: Link] = [:]
-}
-
-private func digest(_ values: String...) -> String {
-    let data = Data(values.map { "\($0.utf8.count):\($0)" }.joined().utf8)
-    return Data(SHA256.hash(data: data)).base64EncodedString()
-}
-
 private func revision(_ event: EKEvent, mode: String) -> String {
     let fields = CopyFields(mode: mode, title: event.title ?? "", location: event.location)
     return digest(fields.title, fields.location ?? "", String(event.startDate.timeIntervalSince1970),
@@ -303,10 +289,7 @@ struct Entry {
             link.copyID = copy.calendarItemIdentifier
             link.fingerprint = fingerprint(copy)
         }
-        if !(original.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            if settings.preferences == nil { settings.preferences = [:] }
-            settings.preferences?[preferenceKey(original, target: item.target)] = action
-        }
+        settings.recordPreference(title: original.title ?? "", target: item.target, action: action)
         if recommended.contains(where: { $0.first?.eventKey == item.eventKey }) {
             var seen = (settings.reviewedToday ?? [:]).filter { Calendar.current.isDateInToday($0.value) }
             seen[item.eventKey] = Date()
@@ -319,7 +302,7 @@ struct Entry {
 
 extension Inbox {
     private func preferenceKey(_ event: EKEvent, target: String) -> String {
-        digest(settings.source, target, (event.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+        settings.preferenceKey(title: event.title ?? "", target: target)
     }
 
     private func recommend() {
