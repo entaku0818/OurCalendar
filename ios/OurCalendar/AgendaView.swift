@@ -11,25 +11,28 @@ struct AgendaView: View {
     @Environment(\.calendar) private var calendar
     @Environment(\.scenePhase) private var scenePhase
     @State private var date = Date()
-    @State private var week = false
-    @State private var showMonth = false
+    @State private var period: Calendar.Component = .month
     @State private var query = ""
     @State private var events: [EKEvent] = []
     @State private var editor: EditSession?
 
     private var calendars: [EKCalendar] { [source] + targets }
+    private var interval: DateInterval {
+        calendar.dateInterval(of: period, for: date)!
+    }
+
     private var days: [Date] {
-        let start = calendar.dateInterval(of: week ? .weekOfYear : .day, for: date)?.start ?? date
-        return (0..<(week ? 7 : 1)).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
+        let count = calendar.dateComponents([.day], from: interval.start, to: interval.end).day ?? 1
+        return (0..<count).compactMap { calendar.date(byAdding: .day, value: $0, to: interval.start) }
     }
 
     private func load() {
-        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess,
-              let start = days.first, let last = days.last,
-              let end = calendar.date(byAdding: .day, value: 1, to: last) else {
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else {
             events = []
             return
         }
+        let start = interval.start
+        let end = interval.end
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: calendars)
         events = store.events(matching: predicate)
             .filter { $0.status != .canceled }
@@ -45,35 +48,44 @@ struct AgendaView: View {
         }
     }
 
+    private var agendaDays: [Date] {
+        if !query.isEmpty { return days.filter { !matches($0).isEmpty } }
+        return period == .weekOfYear ? days : [calendar.startOfDay(for: date)]
+    }
+
     var body: some View {
         List {
-            Section {
-                Picker("表示期間", selection: $week) {
-                    Text("日").tag(false)
-                    Text("週").tag(true)
-                }
-                .pickerStyle(.segmented)
-                DisclosureGroup("月から日付を選択", isExpanded: $showMonth) {
-                    DatePicker("表示日", selection: $date, displayedComponents: .date)
-                        .datePickerStyle(.graphical)
-                }
+            VStack(spacing: 10) {
                 HStack {
+                    Text(date, format: .dateTime.year().month(.wide))
+                        .font(.title2.bold())
+                    Spacer()
                     jump(-1)
-                    Spacer()
-                    DatePicker("表示日", selection: $date, displayedComponents: .date).labelsHidden()
                     Button("今日") { date = .now }
-                    Spacer()
+                        .font(.subheadline.bold())
+                        .frame(minWidth: 44, minHeight: 44)
+                        .background(Color.iris.opacity(0.1), in: Capsule())
                     jump(1)
                 }
-                .buttonStyle(.borderless)
-            } footer: {
-                Text("個人予定はタップで編集できます。共有先の予定は閲覧のみです。")
+                Picker("表示期間", selection: $period) {
+                    Text("月").tag(Calendar.Component.month)
+                    Text("週").tag(Calendar.Component.weekOfYear)
+                    Text("日").tag(Calendar.Component.day)
+                }
+                .pickerStyle(.segmented)
+                if period != .day { grid }
             }
-            ForEach(days, id: \.self) { day in
+            .buttonStyle(.plain)
+            .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 10, trailing: 12))
+            .listRowSeparator(.hidden)
+            if !query.isEmpty && !days.contains(where: { !matches($0).isEmpty }) {
+                Text("一致する予定はありません").foregroundStyle(.secondary)
+            }
+            ForEach(agendaDays, id: \.self) { day in
                 let items = matches(day)
                 Section {
                     if items.isEmpty {
-                        Text(query.isEmpty ? "予定はありません" : "一致する予定はありません")
+                        Text("予定はありません")
                             .foregroundStyle(.secondary)
                     }
                     ForEach(items, id: \.self) { event in
@@ -88,10 +100,13 @@ struct AgendaView: View {
                         }
                     }
                 } header: {
-                    Text(day, format: .dateTime.month().day().weekday())
+                    Text(day, format: .dateTime.month().day().weekday(.wide))
+                        .font(.headline).foregroundStyle(.primary)
                 }
             }
         }
+        .listStyle(.plain)
+        .navigationBarTitleDisplayMode(.inline)
         .navigationTitle("カレンダー")
         .searchable(text: $query, prompt: "表示期間内の件名・場所・カレンダー")
         .toolbar {
@@ -100,7 +115,7 @@ struct AgendaView: View {
                     .disabled(!source.allowsContentModifications)
             }
         }
-        .onChange(of: days, initial: true) { load() }
+        .onChange(of: interval, initial: true) { load() }
         .onChange(of: calendars.map(\.calendarIdentifier)) { load() }
         .onChange(of: scenePhase) { if scenePhase == .active { load() } }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged, object: store)) { _ in
@@ -115,9 +130,59 @@ struct AgendaView: View {
         }
     }
 
+    private var grid: some View {
+        let offset = (calendar.component(.weekday, from: interval.start) - calendar.firstWeekday + 7) % 7
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 2) {
+            ForEach(0..<7, id: \.self) { index in
+                let weekday = (calendar.firstWeekday - 1 + index) % 7
+                Text(calendar.veryShortStandaloneWeekdaySymbols[weekday])
+                    .font(.caption.bold())
+                    .foregroundStyle(weekday == 0 ? Color.red : weekday == 6 ? .blue : .secondary)
+            }
+            ForEach(0..<offset, id: \.self) { _ in Color.clear.frame(height: 1) }
+            ForEach(days, id: \.self) { day in
+                dayButton(day)
+            }
+        }
+    }
+
+    private func dayButton(_ day: Date) -> some View {
+        let selected = calendar.isDate(day, inSameDayAs: date)
+        let today = calendar.isDateInToday(day)
+        let items = matches(day)
+        let ids = Set(items.map { $0.calendar.calendarIdentifier })
+        let weekday = calendar.component(.weekday, from: day)
+        let ink: Color = weekday == 1 ? .red : weekday == 7 ? .blue : .primary
+        return Button {
+            query = ""
+            date = day
+            if period == .weekOfYear { period = .day }
+        } label: {
+            VStack(spacing: 3) {
+                Text(day, format: .dateTime.day())
+                    .font(.body.weight(selected || today ? .bold : .regular))
+                    .foregroundStyle(selected ? Color.white : today ? .iris : ink)
+                    .frame(minWidth: 32, minHeight: 32)
+                    .background(selected ? Color.irisButton : .clear, in: Circle())
+                    .overlay { if today { Circle().stroke(Color.iris, lineWidth: 1.5) } }
+                HStack(spacing: 2) {
+                    ForEach(calendars.filter { ids.contains($0.calendarIdentifier) }.prefix(4), id: \.calendarIdentifier) { cal in
+                        Circle().fill(cal.cgColor.map { Color(cgColor: $0) } ?? .iris)
+                            .frame(width: 5, height: 5)
+                    }
+                }.frame(height: 5)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(day, format: .dateTime.month().day().weekday()))
+        .accessibilityValue("予定\(items.count)件")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     private func jump(_ direction: Int) -> some View {
         Button {
-            date = calendar.date(byAdding: .day, value: direction * days.count, to: date) ?? date
+            date = calendar.date(byAdding: period, value: direction, to: date) ?? date
         } label: {
             Image(systemName: direction < 0 ? "chevron.left" : "chevron.right")
                 .frame(width: 44, height: 44)

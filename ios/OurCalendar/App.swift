@@ -36,7 +36,7 @@ struct OurCalendarApp: App {
                             .badge(inbox.remaining.count)
                         NavigationStack {
                             AgendaView(store: inbox.store, source: source, targets: inbox.targets, onChange: inbox.refresh)
-                        }.tabItem { Label("予定", systemImage: "calendar") }
+                        }.tabItem { Label("カレンダー", systemImage: "calendar") }
                         NavigationStack { Preferences(inbox: inbox) }
                             .tabItem { Label("設定", systemImage: "gearshape") }
                     }
