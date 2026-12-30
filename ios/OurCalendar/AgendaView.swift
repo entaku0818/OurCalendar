@@ -10,18 +10,17 @@ struct AgendaView: View {
 
     @Environment(\.calendar) private var calendar
     @Environment(\.scenePhase) private var scenePhase
+    @State private var scrollRequest = 0
     @State private var date = Date()
-    @State private var period: Calendar.Component = .month
     @State private var query = ""
     @State private var events: [EKEvent] = []
     @State private var grouped: [Date: [EKEvent]] = [:]
-    @AppStorage("compactMonth") private var compact = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editor: EditSession?
 
     private var calendars: [EKCalendar] { [source] + targets }
     private var interval: DateInterval {
-        calendar.dateInterval(of: period, for: date)!
+        calendar.dateInterval(of: .weekOfYear, for: date)!
     }
 
     private var days: [Date] {
@@ -55,94 +54,36 @@ struct AgendaView: View {
 
     private var agendaDays: [Date] {
         if !query.isEmpty { return grouped.keys.sorted() }
-        return period == .weekOfYear ? days : [calendar.startOfDay(for: date)]
+        return days
     }
 
     var body: some View {
-        List {
-            VStack(spacing: 10) {
-                HStack {
-                    Text(date, format: .dateTime.year().month(.wide))
-                        .font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.65)
-                    Spacer()
-                    jump(-1)
-                    jump(1)
-                }
-                if period != .day { grid }
+        ScrollViewReader { proxy in
+            VStack(spacing: 0) {
+                weekHeader
+                agenda
+                    .onChange(of: scrollRequest) { scroll(to: date, using: proxy) }
             }
-            .contentShape(Rectangle())
-            .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { gesture in
-                let delta = gesture.translation
-                if abs(delta.width) > max(55, abs(delta.height) * 2) {
-                    move(delta.width < 0 ? 1 : -1)
-                }
-            })
-            .overlay(alignment: .bottom) {
-                Rectangle().fill(.quaternary).frame(height: 1).offset(y: 6)
-            }
-            .buttonStyle(.plain)
-            .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 10, trailing: 12))
-            .listRowSeparator(.hidden)
-            if !query.isEmpty && grouped.isEmpty {
-                Text("一致する予定はありません").foregroundStyle(.secondary)
-            }
-            ForEach(agendaDays, id: \.self) { day in
-                let items = grouped[day] ?? []
-                Section {
-                    if items.isEmpty {
-                        Text("予定はありません")
-                            .foregroundStyle(.secondary)
-                    }
-                    ForEach(items, id: \.self) { event in
-                        if event.calendar.calendarIdentifier == source.calendarIdentifier && source.allowsContentModifications {
-                            Button { editor = EditSession(event: event) } label: {
-                                row(event, on: day)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint("予定を編集")
-                        } else {
-                            row(event, on: day)
-                        }
-                    }
-                } header: {
-                    HStack {
-                        Text(day, format: .dateTime.month().day().weekday(.wide))
-                            .font(.headline).foregroundStyle(.primary)
-                        Spacer()
-                        Text("\(items.count)件").font(.subheadline.monospacedDigit())
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("今週") {
+                        query = ""
+                        date = .now
+                        scrollRequest += 1
                     }
                 }
-            }
-        }
-        .listStyle(.plain)
-        .navigationBarTitleDisplayMode(.inline)
-
-        .searchable(text: $query, prompt: "表示期間内の件名・場所・カレンダー")
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button("今日") { date = .now }
-            }
-            ToolbarItem(placement: .principal) {
-                Picker("表示期間", selection: $period) {
-                    Text("月").tag(Calendar.Component.month)
-                    Text("週").tag(Calendar.Component.weekOfYear)
-                    Text("日").tag(Calendar.Component.day)
+                ToolbarItem(placement: .principal) {
+                    Text(interval.start..<(days.last ?? interval.end), format: .interval.year().month().day())
+                        .font(.headline).lineLimit(1).minimumScaleFactor(0.65)
                 }
-                .pickerStyle(.segmented).frame(width: 126)
-            }
-            if period == .month {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(compact ? "予定名を表示" : "コンパクト表示",
-                           systemImage: compact ? "list.bullet.rectangle" : "square.grid.3x3") {
-                        compact.toggle()
-                    }
+                    Button("個人予定を追加", systemImage: "plus", action: add)
+                        .disabled(!source.allowsContentModifications)
                 }
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("個人予定を追加", systemImage: "plus", action: add)
-                    .disabled(!source.allowsContentModifications)
-            }
         }
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, prompt: "この週の予定を検索")
         .onChange(of: query) { regroup() }
         .onChange(of: interval, initial: true) { load() }
         .onChange(of: calendars.map(\.calendarIdentifier)) { load() }
@@ -159,8 +100,80 @@ struct AgendaView: View {
         }
     }
 
+    private func scroll(to date: Date, using proxy: ScrollViewProxy) {
+        let day = calendar.startOfDay(for: date)
+        withAnimation { proxy.scrollTo(day, anchor: .top) }
+    }
+
+    private var weekHeader: some View {
+        GeometryReader { geometry in
+            HStack(spacing: 0) {
+                jump(-1)
+                grid.frame(width: max(0, geometry.size.width - 88))
+                jump(1)
+            }
+            .dynamicTypeSize(...DynamicTypeSize.large)
+            .frame(height: geometry.size.height)
+        }
+        .frame(height: 84)
+        .overlay(alignment: .bottom) { Divider() }
+        .contentShape(Rectangle())
+        .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { gesture in
+            let delta = gesture.translation
+            if abs(delta.width) > max(55, abs(delta.height) * 2) {
+                move(delta.width < 0 ? 1 : -1)
+            }
+        })
+        .buttonStyle(.plain)
+    }
+
+    private var agenda: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                if !query.isEmpty && grouped.isEmpty {
+                    Text("一致する予定はありません").foregroundStyle(.secondary).padding()
+                }
+                ForEach(agendaDays, id: \.self) { day in
+                    daySection(day).id(day)
+                }
+            }
+            .padding(.horizontal)
+        }
+        .id(interval.start)
+    }
+
+    private func daySection(_ day: Date) -> some View {
+        let items = grouped[day] ?? []
+        let selected = calendar.isDate(day, inSameDayAs: date)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(day, format: .dateTime.month().day().weekday(.wide))
+                    .font(.headline)
+                    .foregroundStyle(selected ? Color.iris : .primary)
+                if calendar.isDateInToday(day) {
+                    Text("今日").font(.caption.bold()).foregroundStyle(Color.iris)
+                }
+                Spacer()
+                Text(items.isEmpty ? "予定なし" : "\(items.count)件")
+                    .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            ForEach(items, id: \.self) { event in
+                if event.calendar.calendarIdentifier == source.calendarIdentifier && source.allowsContentModifications {
+                    Button { editor = EditSession(event: event) } label: {
+                        row(event, on: day)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("予定を編集")
+                } else {
+                    row(event, on: day)
+                }
+            }
+        }
+        .padding(.vertical, 14)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
     private var grid: some View {
-        let offset = (calendar.component(.weekday, from: interval.start) - calendar.firstWeekday + 7) % 7
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 2) {
             ForEach(0..<7, id: \.self) { index in
                 let weekday = (calendar.firstWeekday - 1 + index) % 7
@@ -168,7 +181,6 @@ struct AgendaView: View {
                     .font(.caption.bold())
                     .foregroundStyle(weekday == 0 ? Color.red : weekday == 6 ? .blue : .secondary)
             }
-            ForEach(0..<offset, id: \.self) { _ in Color.clear.frame(height: 1) }
             ForEach(days, id: \.self) { day in
                 dayButton(day)
             }
@@ -176,7 +188,6 @@ struct AgendaView: View {
     }
 
     private func dayButton(_ day: Date) -> some View {
-        let detailed = period == .month && !compact && !typeSize.isAccessibilitySize
         let selected = calendar.isDate(day, inSameDayAs: date)
         let today = calendar.isDateInToday(day)
         let items = grouped[day] ?? []
@@ -186,7 +197,7 @@ struct AgendaView: View {
         return Button {
             query = ""
             date = day
-            if period == .weekOfYear { period = .day }
+            scrollRequest += 1
         } label: {
             VStack(spacing: 3) {
                 Text(String(calendar.component(.day, from: day)))
@@ -195,28 +206,15 @@ struct AgendaView: View {
                     .frame(minWidth: 32, minHeight: 32)
                     .background(selected ? Color.irisButton : .clear, in: Circle())
                     .overlay { if today { Circle().stroke(Color.iris, lineWidth: 1.5) } }
-                if detailed {
-                    VStack(spacing: 2) {
-                        if let first = items.first { chip(first) }
-                        if items.count == 2 {
-                            chip(items[1])
-                        } else if items.count > 2 {
-                            Text("+\(items.count - 1)").font(.caption2.bold()).foregroundStyle(.secondary)
-                        }
+                HStack(spacing: 2) {
+                    ForEach(calendars.filter { ids.contains($0.calendarIdentifier) }.prefix(4), id: \.calendarIdentifier) { cal in
+                        Circle().fill(cal.cgColor.map { Color(cgColor: $0) } ?? .iris)
+                            .frame(width: 5, height: 5)
                     }
-                    .frame(height: 32, alignment: .top)
-                } else {
-                    HStack(spacing: 2) {
-                        ForEach(calendars.filter { ids.contains($0.calendarIdentifier) }.prefix(4), id: \.calendarIdentifier) { cal in
-                            Circle().fill(cal.cgColor.map { Color(cgColor: $0) } ?? .iris)
-                                .frame(width: 5, height: 5)
-                        }
-                    }.frame(height: 5)
-                }
+                }.frame(height: 5)
             }
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(selected ? Color.iris.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 9))
-            .overlay(alignment: .top) { if detailed { Rectangle().fill(.quaternary).frame(height: 1) } }
             .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(day, format: .dateTime.month().day().weekday()))
@@ -228,20 +226,8 @@ struct AgendaView: View {
         event.calendar.cgColor.map { Color(cgColor: $0) } ?? .iris
     }
 
-    private func chip(_ event: EKEvent) -> some View {
-        Text(event.title ?? "名称未設定")
-            .font(.system(size: 11, weight: .medium))
-            .lineLimit(1).truncationMode(.tail)
-            .padding(.leading, 4)
-            .frame(maxWidth: .infinity, minHeight: 15, alignment: .leading)
-            .background(tint(event).opacity(0.18))
-            .overlay(alignment: .leading) { Rectangle().fill(tint(event)).frame(width: 2) }
-            .clipShape(RoundedRectangle(cornerRadius: 3))
-            .padding(.horizontal, 1)
-    }
-
     private func move(_ direction: Int) {
-        date = calendar.date(byAdding: period, value: direction, to: date) ?? date
+        date = calendar.date(byAdding: .weekOfYear, value: direction, to: date) ?? date
     }
 
     private func jump(_ direction: Int) -> some View {
@@ -250,7 +236,7 @@ struct AgendaView: View {
         } label: {
             Image(systemName: direction < 0 ? "chevron.left" : "chevron.right")
                 .frame(width: 44, height: 44)
-                .accessibilityLabel(direction < 0 ? "前へ" : "次へ")
+                .accessibilityLabel(direction < 0 ? "前の週" : "次の週")
         }
     }
 
