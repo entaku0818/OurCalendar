@@ -21,7 +21,7 @@ targets:
   PolicyTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests, OurCalendar/SharePolicy.swift, OurCalendar/Recommendation.swift]
+    sources: [Tests, OurCalendar/SharePolicy.swift, OurCalendar/Recommendation.swift, OurCalendar/AgendaIndex.swift]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.entaku.ourcalendar.tests
 schemes:

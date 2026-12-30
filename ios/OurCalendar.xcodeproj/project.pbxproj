@@ -10,23 +10,28 @@
 		13854D158A7ED3F655EF6B5E /* LocalClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7708CEA1E8F3C8502E3A754A /* LocalClassifier.swift */; };
 		1FE6388BACAD3DB3894277BC /* AgendaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 609EBA4979CA9CB5BA478DC7 /* AgendaView.swift */; };
 		4BE85ECC98BD1B88A53B7065 /* SharePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 372FA64F42CAA058AFE7972D /* SharePolicy.swift */; };
+		6B4F9537744C0EB89435B017 /* AgendaIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = D57AFBE4011D53E0A0C59C79 /* AgendaIndex.swift */; };
 		74E4A329B52F58AC9CDA2605 /* CardDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBCAD99888F94A6D590EA95C /* CardDesign.swift */; };
 		8C5D5F920BE251E13A62184C /* Inbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4A470E3953D21FE418C8D02 /* Inbox.swift */; };
+		A1497E47A00A79D67D41EE3B /* AgendaIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = D57AFBE4011D53E0A0C59C79 /* AgendaIndex.swift */; };
 		C40C498EE5973C46C528A6EC /* PolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148149600DFDD0F28A19785A /* PolicyTests.swift */; };
 		CA34BF47EF75B9DBB25CA35D /* Recommendation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A95EB669A1D4C88C98E26FD /* Recommendation.swift */; };
 		CE9A531FA78456A0EE237F41 /* SharePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 372FA64F42CAA058AFE7972D /* SharePolicy.swift */; };
 		D09CD453F454E2CC147145DB /* Recommendation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A95EB669A1D4C88C98E26FD /* Recommendation.swift */; };
+		E6B3C712E3B699FFF571060C /* AgendaIndexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32E833F380F2867C034388EC /* AgendaIndexTests.swift */; };
 		FAE7CDAFE1731FC0935EA16A /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = E105B0FC33710AB0A729D924 /* App.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		148149600DFDD0F28A19785A /* PolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolicyTests.swift; sourceTree = "<group>"; };
+		32E833F380F2867C034388EC /* AgendaIndexTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaIndexTests.swift; sourceTree = "<group>"; };
 		372FA64F42CAA058AFE7972D /* SharePolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePolicy.swift; sourceTree = "<group>"; };
 		546C69B3705D4219716EA07B /* PolicyTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = PolicyTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		609EBA4979CA9CB5BA478DC7 /* AgendaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaView.swift; sourceTree = "<group>"; };
 		7708CEA1E8F3C8502E3A754A /* LocalClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalClassifier.swift; sourceTree = "<group>"; };
 		9A95EB669A1D4C88C98E26FD /* Recommendation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recommendation.swift; sourceTree = "<group>"; };
 		CBC19A137098752443ABE7E3 /* OurCalendar.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OurCalendar.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D57AFBE4011D53E0A0C59C79 /* AgendaIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaIndex.swift; sourceTree = "<group>"; };
 		E105B0FC33710AB0A729D924 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		E4A470E3953D21FE418C8D02 /* Inbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inbox.swift; sourceTree = "<group>"; };
 		EBCAD99888F94A6D590EA95C /* CardDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDesign.swift; sourceTree = "<group>"; };
@@ -45,6 +50,7 @@
 		C847BAC8488C7EBB071FBC62 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				32E833F380F2867C034388EC /* AgendaIndexTests.swift */,
 				148149600DFDD0F28A19785A /* PolicyTests.swift */,
 			);
 			path = Tests;
@@ -62,6 +68,7 @@
 		FE0F1744263B658AFF489CF1 /* OurCalendar */ = {
 			isa = PBXGroup;
 			children = (
+				D57AFBE4011D53E0A0C59C79 /* AgendaIndex.swift */,
 				609EBA4979CA9CB5BA478DC7 /* AgendaView.swift */,
 				E105B0FC33710AB0A729D924 /* App.swift */,
 				EBCAD99888F94A6D590EA95C /* CardDesign.swift */,
@@ -146,6 +153,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				6B4F9537744C0EB89435B017 /* AgendaIndex.swift in Sources */,
+				E6B3C712E3B699FFF571060C /* AgendaIndexTests.swift in Sources */,
 				C40C498EE5973C46C528A6EC /* PolicyTests.swift in Sources */,
 				CA34BF47EF75B9DBB25CA35D /* Recommendation.swift in Sources */,
 				CE9A531FA78456A0EE237F41 /* SharePolicy.swift in Sources */,
@@ -156,6 +165,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1497E47A00A79D67D41EE3B /* AgendaIndex.swift in Sources */,
 				1FE6388BACAD3DB3894277BC /* AgendaView.swift in Sources */,
 				FAE7CDAFE1731FC0935EA16A /* App.swift in Sources */,
 				74E4A329B52F58AC9CDA2605 /* CardDesign.swift in Sources */,
