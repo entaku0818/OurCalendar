@@ -1,5 +1,6 @@
 import SwiftUI
 import StoreKit
+import RevenueCat
 
 enum Plan: String, CaseIterable, Identifiable {
     case yearly, monthly, lifetime
@@ -12,13 +13,27 @@ enum Plan: String, CaseIterable, Identifiable {
         }
     }
 
+    static func access(_ identifier: String?) -> Set<String> {
+        guard let identifier, allCases.contains(where: { $0.id == identifier }) else { return [] }
+        return [identifier]
+    }
+
+    static func accepts(_ package: String, product: String) -> Bool {
+        switch package {
+        case "$rc_annual": product == yearly.id
+        case "$rc_monthly": product == monthly.id
+        case "$rc_lifetime": product == lifetime.id
+        default: false
+        }
+    }
+
     static func allows(_ count: Int, premium: Bool) -> Bool { premium || count <= 1 }
     static func remaining(_ used: Int, premium: Bool) -> Int { premium ? .max : max(0, 5 - used) }
 }
 
 @MainActor final class PremiumStore: ObservableObject {
     @Published private(set) var active = Set<String>()
-    @Published private(set) var products = [String: Product]()
+    @Published private(set) var products = [String: StoreKit.Product]()
     @Published private(set) var busy = false
     @Published private(set) var trial = false
     @Published var message: String?
@@ -26,8 +41,33 @@ enum Plan: String, CaseIterable, Identifiable {
     private let ids = Set(Plan.allCases.map(\.id))
     private var revision = 0
 
+    private var packages = [String: RevenueCat.Package]()
+    private let local: Bool
+
+    init() {
+        #if DEBUG
+        let environment = ProcessInfo.processInfo.environment
+        local = environment["LOCAL_STOREKIT"] == "1" || environment["XCTestConfigurationFilePath"] != nil
+        #else
+        local = false
+        #endif
+        if !local && !Purchases.isConfigured {
+            // Public iOS SDK key, scoped to the OurCalendar App Store app.
+            Purchases.configure(withAPIKey: "appl_NZucipieCJhUKkOTzFmVXoQpfLz")
+        }
+    }
+
+    private func receive(_ info: CustomerInfo) {
+        revision += 1
+        active = Plan.access(info.entitlements.active["premium"]?.productIdentifier)
+    }
+
     func observe() async {
-        for await result in Transaction.updates {
+        if !local {
+            for await info in Purchases.shared.customerInfoStream { receive(info) }
+            return
+        }
+        for await result in StoreKit.Transaction.updates {
             guard case .verified(let transaction) = result, ids.contains(transaction.productID) else { continue }
             await refresh()
             await transaction.finish()
@@ -37,8 +77,17 @@ enum Plan: String, CaseIterable, Identifiable {
     func refresh() async {
         revision += 1
         let current = revision
+        if !local {
+            do {
+                let info = try await Purchases.shared.customerInfo()
+                if revision == current { receive(info) }
+            } catch {
+                if revision == current { message = "購入状態を確認できませんでした。再度お試しください。" }
+            }
+            return
+        }
         var owned = Set<String>()
-        for await result in Transaction.currentEntitlements {
+        for await result in StoreKit.Transaction.currentEntitlements {
             guard case .verified(let item) = result, ids.contains(item.productID),
                   item.revocationDate == nil, !item.isUpgraded else { continue }
             owned.insert(item.productID)
@@ -55,8 +104,19 @@ enum Plan: String, CaseIterable, Identifiable {
         products = [:]
         await refresh()
         do {
-            let offers = try await Product.products(for: ids)
-            products = Dictionary(uniqueKeysWithValues: offers.map { ($0.id, $0) })
+            if local {
+                let offers = try await StoreKit.Product.products(for: ids)
+                products = Dictionary(uniqueKeysWithValues: offers.map { ($0.id, $0) })
+            } else {
+                packages = [:]
+                let offering = try await Purchases.shared.offerings().current
+                for package in offering?.availablePackages ?? [] {
+                    guard let product = package.storeProduct.sk2Product,
+                          Plan.accepts(package.identifier, product: product.id) else { continue }
+                    products[product.id] = product
+                    packages[product.id] = package
+                }
+            }
             if let info = products[Plan.yearly.id]?.subscription,
                let offer = info.introductoryOffer, offer.paymentMode == .freeTrial,
                offer.period.unit == .week, offer.period.value == 1 {
@@ -75,6 +135,14 @@ enum Plan: String, CaseIterable, Identifiable {
             if let plan {
                 await refresh()
                 guard !premium, let product = products[plan.id] else { return }
+                if !local {
+                    guard let package = packages[plan.id] else { return }
+                    let result = try await Purchases.shared.purchase(package: package)
+                    guard !result.userCancelled else { return }
+                    receive(result.customerInfo)
+                    if !premium { message = "購入状態を確認中です。購入を復元してください。" }
+                    return
+                }
                 switch try await product.purchase() {
                 case .success(.verified(let transaction)):
                     await refresh()
@@ -85,10 +153,16 @@ enum Plan: String, CaseIterable, Identifiable {
                 default: message = "購入を確認できませんでした。"
                 }
             } else {
-                try await AppStore.sync()
-                await refresh()
+                if local {
+                    try await AppStore.sync()
+                    await refresh()
+                } else {
+                    receive(try await Purchases.shared.restorePurchases())
+                }
                 message = premium ? "購入を復元しました。" : "有効な購入はありません。"
             }
+        } catch RevenueCat.ErrorCode.paymentPendingError {
+            message = "購入の承認待ちです。"
         } catch { message = plan == nil ? "復元できませんでした。" : "購入を完了できませんでした。" }
     }
 }
@@ -151,7 +225,7 @@ struct PremiumView: View {
                     SwiftUI.Link("利用規約", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
                     NavigationLink("プライバシー") {
                         ScrollView {
-                            Text("予定の読み取りと仕分けは端末内で行います。設定・仕分け履歴・ルールは端末内に保存します。確定した予定は選択したカレンダーに書き込まれ、提供元の設定に従って同期されます。通知は端末内で処理します。購入と復元にはAppleのStoreKitを使用し、予定の内容は課金処理に使用しません。").padding()
+                            Text("予定の読み取りと仕分けは端末内で行います。設定・仕分け履歴・ルールは端末内に保存します。確定した予定は選択したカレンダーに書き込まれ、提供元の設定に従って同期されます。通知は端末内で処理します。購入にはAppleのStoreKitを使用し、購入の検証・復元と利用権の管理のためRevenueCatに匿名のユーザーID、購入情報、端末・アプリ情報を送信します。予定や仕分けルールは送信しません。").padding()
                         }.navigationTitle("プライバシー")
                     }
                 }.disabled(store.busy)

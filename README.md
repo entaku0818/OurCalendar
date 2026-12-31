@@ -142,3 +142,11 @@ Xcode の OurCalendarLocal スキームで StoreKit/Premium.storekit を使っ�
 販売前に com.entaku.ourcalendar のアプリ登録、上記3商品の価格・説明・無料体験、契約、公開用プライバシーポリシーとストア情報を確認し、Sandboxで新規購入・復元・期限切れ・返金を検証してください。表示価格と無料体験の対象可否は StoreKit の応答を使用します。
 
 通常スキームでは商品定義と無料枠のテストを実行します。StoreKit のテスト取引・権限再取得・返金は OurCalendarLocal スキームのテストで確認します。
+
+### RevenueCat
+
+通常の iOS アプリは RevenueCat の [OurCalendar](https://app.revenuecat.com/projects/725d661d/overview)（proj725d661d、App Store アプリ appdfe3fa1b47）を使用します。現在の Offering は `default`、利用権は `premium` です。年額・月額・買い切りの Package は順に `$rc_annual`、`$rc_monthly`、`$rc_lifetime` です。購入画面はアプリ内の SwiftUI で表示し、価格と無料体験の対象は各 Package の StoreKit 商品から取得します。
+
+通常版は RevenueCat の匿名 ID で購入・復元し、CustomerInfo の有効な premium 権限を確認します。カレンダーや予定の内容を課金 SDK に渡しません。OurCalendarLocal の Debug 実行とテストでは RevenueCat への送信を止めて StoreKit のローカル設定を使います。テスト取引の成功と RevenueCat 経由の購入検証は別々に確認してください。
+
+App Store Connect 側で3商品を登録したら、RevenueCat の Apple 購入検証用キーの設定と商品の対応を確認します。特に買い切りは非消費型として設定し、Sandbox で継続利用・復元・返金を確認します。アプリに含めるのは公開 SDK キーのみです。

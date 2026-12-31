@@ -113,3 +113,15 @@ extension PremiumTests {
         XCTAssertEqual(index[Plan.lifetime.id]?.displayPrice, "7800")
     }
 }
+
+extension PremiumTests {
+    func testRevenueCatCatalog() {
+        for (key, plan) in [("$rc_annual", Plan.yearly), ("$rc_monthly", .monthly), ("$rc_lifetime", .lifetime)] {
+            XCTAssertTrue(Plan.accepts(key, product: plan.id))
+            XCTAssertEqual(Plan.access(plan.id), [plan.id])
+        }
+        XCTAssertFalse(Plan.accepts("$rc_monthly", product: Plan.yearly.id))
+        XCTAssertTrue(Plan.access(nil).isEmpty)
+        XCTAssertTrue(Plan.access("another.app").isEmpty)
+    }
+}

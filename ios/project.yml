@@ -1,4 +1,8 @@
 name: OurCalendar
+packages:
+  RevenueCat:
+    url: https://github.com/RevenueCat/purchases-ios.git
+    exactVersion: 5.102.3
 options:
   deploymentTarget:
     iOS: "17.0"
@@ -10,6 +14,8 @@ targets:
     type: application
     platform: iOS
     sources: [OurCalendar]
+    dependencies:
+      - package: RevenueCat
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.entaku.ourcalendar
       INFOPLIST_KEY_CFBundleDisplayName: みんなのカレンダー
@@ -45,4 +51,6 @@ schemes:
       targets: [PolicyTests]
     run:
       config: Debug
+      environmentVariables:
+        LOCAL_STOREKIT: "1"
       storeKitConfiguration: StoreKit/Premium.storekit
