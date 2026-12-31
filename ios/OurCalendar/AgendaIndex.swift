@@ -18,3 +18,31 @@ enum AgendaIndex {
         return result
     }
 }
+
+struct HourSlot: Identifiable {
+    let id: Int
+    let start: Int
+    let end: Int
+    let lane: Int
+    var lanes = 1
+
+    static func layout(_ spans: [(Int, Int)]) -> [HourSlot] {
+        var slots = [HourSlot]()
+        var ends = [Int]()
+        var first = 0
+        for index in spans.indices.sorted(by: { spans[$0].0 < spans[$1].0 }) {
+            let (start, finish) = spans[index]
+            let end = min(1440, max(start + 18, finish))
+            if ends.allSatisfy({ $0 <= start }) {
+                for i in first..<slots.count { slots[i].lanes = ends.count }
+                first = slots.count
+                ends.removeAll()
+            }
+            let lane = ends.firstIndex { $0 <= start } ?? ends.count
+            if lane == ends.count { ends.append(end) } else { ends[lane] = end }
+            slots.append(HourSlot(id: index, start: start, end: end, lane: lane))
+        }
+        for i in first..<slots.count { slots[i].lanes = ends.count }
+        return slots
+    }
+}

@@ -10,7 +10,7 @@ struct AgendaView: View {
 
     @Environment(\.calendar) private var calendar
     @Environment(\.scenePhase) private var scenePhase
-    @State private var scrollRequest = 0
+    @State private var details = false
     @State private var date = Date()
     @State private var query = ""
     @State private var events: [EKEvent] = []
@@ -52,35 +52,47 @@ struct AgendaView: View {
         }
     }
 
-    private var agendaDays: [Date] {
-        if !query.isEmpty { return grouped.keys.sorted() }
-        return days
-    }
-
     var body: some View {
-        ScrollViewReader { proxy in
-            VStack(spacing: 0) {
-                weekHeader
-                agenda
-                    .onChange(of: scrollRequest) { scroll(to: date, using: proxy) }
+        VStack(spacing: 0) {
+            weekHeader
+            if query.isEmpty {
+                if grouped.values.joined().contains(where: { $0.isAllDay }) { allDay }
+                timeline
+            } else {
+                ScrollView {
+                    if grouped.isEmpty { Text("一致する予定はありません").padding() }
+                    ForEach(grouped.keys.sorted(), id: \.self) { day in daySection(day) }
+                }.padding(.horizontal)
             }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("今週") {
-                        query = ""
-                        date = .now
-                        scrollRequest += 1
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button("今週") {
+                    query = ""
+                    date = .now
+                }
+            }
+            ToolbarItem(placement: .principal) {
+                HStack(spacing: 0) {
+                    jump(-1)
+                    VStack(spacing: 1) {
+                        Text(interval.start, format: .dateTime.year())
+                            .font(.caption2).foregroundStyle(.secondary)
+                        Text(weekTitle).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
                     }
-                }
-                ToolbarItem(placement: .principal) {
-                    Text(interval.start..<(days.last ?? interval.end), format: .interval.year().month().day())
-                        .font(.headline).lineLimit(1).minimumScaleFactor(0.65)
-                }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("個人予定を追加", systemImage: "plus", action: add)
-                        .disabled(!source.allowsContentModifications)
+                    jump(1)
                 }
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("個人予定を追加", systemImage: "plus", action: add)
+                    .disabled(!source.allowsContentModifications)
+            }
+        }
+        .sheet(isPresented: $details) {
+            ScrollView { daySection(calendar.startOfDay(for: date)).padding() }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .sheet(item: $editor, onDismiss: load) { session in editView(session) }
         }
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "この週の予定を検索")
@@ -91,31 +103,117 @@ struct AgendaView: View {
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged, object: store)) { _ in
             if editor == nil { load() }
         }
-        .sheet(item: $editor, onDismiss: load) { session in
-            PersonalEventEditor(store: store, event: session.event) { action in
-                editor = nil
-                if action != .canceled { onChange() }
-            }
-            .interactiveDismissDisabled()
+        .sheet(item: Binding(get: { details ? nil : editor }, set: { editor = $0 }), onDismiss: load) { session in
+            editView(session)
         }
     }
 
-    private func scroll(to date: Date, using proxy: ScrollViewProxy) {
-        let day = calendar.startOfDay(for: date)
-        withAnimation { proxy.scrollTo(day, anchor: .top) }
+    private func editView(_ session: EditSession) -> some View {
+        PersonalEventEditor(store: store, event: session.event) { action in
+            editor = nil
+            if action != .canceled { onChange() }
+        }
+        .interactiveDismissDisabled()
+    }
+
+    private var weekTitle: String {
+        func label(_ day: Date) -> String {
+            "\(calendar.component(.month, from: day))/\(calendar.component(.day, from: day))"
+        }
+        return label(interval.start) + " – " + label(days.last ?? interval.end)
+    }
+
+    private let gutter: CGFloat = 40
+    private let hour: CGFloat = 60
+
+    private func minute(_ time: Date) -> Int {
+        calendar.component(.hour, from: time) * 60 + calendar.component(.minute, from: time)
+    }
+
+    private func open(_ day: Date) {
+        date = day
+        details = true
+    }
+
+    private var allDay: some View {
+        HStack(spacing: 0) {
+            Text("終日").font(.caption2).frame(width: gutter)
+            ForEach(days, id: \.self) { day in
+                let items = (grouped[day] ?? []).filter(\.isAllDay)
+                Button { open(day) } label: {
+                    VStack {
+                        if let event = items.first {
+                            Text(event.title ?? "終日").lineLimit(1)
+                                .padding(2).background(tint(event).opacity(0.22), in: RoundedRectangle(cornerRadius: 4))
+                            if items.count > 1 { Text("+\(items.count - 1)") }
+                        }
+                    }.frame(maxWidth: .infinity)
+                }
+            }
+        }.font(.caption2).buttonStyle(.plain).padding(.vertical, 4)
+    }
+
+    private var timeline: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                ZStack(alignment: .topLeading) {
+                    VStack(spacing: 0) {
+                        ForEach(0..<24, id: \.self) { h in
+                            HStack(alignment: .top, spacing: 0) {
+                                Text(String(format: "%02d:00", h)).font(.system(size: 10).monospacedDigit())
+                                    .foregroundStyle(.secondary).frame(width: gutter).offset(y: -6)
+                                Rectangle().fill(Color.secondary.opacity(0.2)).frame(height: 1)
+                            }.frame(height: hour, alignment: .top).id(h)
+                        }
+                    }
+                    HStack(spacing: 0) {
+                        ForEach(days, id: \.self) { day in column(day) }
+                    }.padding(.leading, gutter).frame(height: hour * 24)
+                }.padding(.vertical, 10)
+            }.onAppear { proxy.scrollTo(8, anchor: UnitPoint(x: 0, y: 0.025)) }
+        }
+    }
+
+    private func column(_ day: Date) -> some View {
+        let items = (grouped[day] ?? []).filter { !$0.isAllDay }
+        let next = calendar.date(byAdding: .day, value: 1, to: day) ?? day
+        let slots = HourSlot.layout(items.map {
+            ($0.startDate < day ? 0 : minute($0.startDate), $0.endDate >= next ? 1440 : minute($0.endDate))
+        })
+        return GeometryReader { geo in
+            ZStack(alignment: .topLeading) {
+                Color.clear.contentShape(Rectangle()).onTapGesture { open(day) }
+                ForEach(slots) { slot in
+                    let event = items[slot.id]
+                    let width = geo.size.width / CGFloat(slot.lanes)
+                    Button { open(day) } label: {
+                        Text(event.title ?? "予定")
+                            .font(.system(size: 11, weight: .medium))
+                            .multilineTextAlignment(.leading)
+                            .padding(2)
+                            .frame(width: max(1, width - 2), height: max(1, CGFloat(slot.end - slot.start) * hour / 60 - 1), alignment: .topLeading)
+                            .background(tint(event).opacity(0.23))
+                            .overlay(alignment: .leading) { Rectangle().fill(tint(event)).frame(width: 2) }
+                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                    }.buttonStyle(.plain)
+                    .accessibilityValue(Text(event.startDate..<max(event.endDate, event.startDate), format: .interval.hour().minute()))
+                    .offset(x: width * CGFloat(slot.lane) + 1, y: CGFloat(slot.start) * hour / 60)
+                }
+                if calendar.isDateInToday(day) {
+                    TimelineView(.everyMinute) { context in
+                        Rectangle().fill(.red).frame(height: 1.5)
+                            .offset(y: CGFloat(minute(context.date)) * hour / 60)
+                    }.allowsHitTesting(false)
+                }
+            }
+        }
+        .background(calendar.isDateInToday(day) ? Color.iris.opacity(0.05) : .clear)
+        .overlay(alignment: .leading) { Divider() }
     }
 
     private var weekHeader: some View {
-        GeometryReader { geometry in
-            HStack(spacing: 0) {
-                jump(-1)
-                grid.frame(width: max(0, geometry.size.width - 88))
-                jump(1)
-            }
-            .dynamicTypeSize(...DynamicTypeSize.large)
-            .frame(height: geometry.size.height)
-        }
-        .frame(height: 84)
+        grid.padding(.leading, gutter).padding(.vertical, 6)
+        .dynamicTypeSize(...DynamicTypeSize.large)
         .overlay(alignment: .bottom) { Divider() }
         .contentShape(Rectangle())
         .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { gesture in
@@ -125,21 +223,6 @@ struct AgendaView: View {
             }
         })
         .buttonStyle(.plain)
-    }
-
-    private var agenda: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                if !query.isEmpty && grouped.isEmpty {
-                    Text("一致する予定はありません").foregroundStyle(.secondary).padding()
-                }
-                ForEach(agendaDays, id: \.self) { day in
-                    daySection(day).id(day)
-                }
-            }
-            .padding(.horizontal)
-        }
-        .id(interval.start)
     }
 
     private func daySection(_ day: Date) -> some View {
@@ -191,13 +274,14 @@ struct AgendaView: View {
         let selected = calendar.isDate(day, inSameDayAs: date)
         let today = calendar.isDateInToday(day)
         let items = grouped[day] ?? []
-        let ids = Set(items.map { $0.calendar.calendarIdentifier })
+        let colors = items.reduce(into: [EKCalendar]()) { result, event in
+            if !result.contains(event.calendar) { result.append(event.calendar) }
+        }
         let weekday = calendar.component(.weekday, from: day)
         let ink: Color = weekday == 1 ? .red : weekday == 7 ? .blue : .primary
         return Button {
             query = ""
-            date = day
-            scrollRequest += 1
+            open(day)
         } label: {
             VStack(spacing: 3) {
                 Text(String(calendar.component(.day, from: day)))
@@ -207,7 +291,7 @@ struct AgendaView: View {
                     .background(selected ? Color.irisButton : .clear, in: Circle())
                     .overlay { if today { Circle().stroke(Color.iris, lineWidth: 1.5) } }
                 HStack(spacing: 2) {
-                    ForEach(calendars.filter { ids.contains($0.calendarIdentifier) }.prefix(4), id: \.calendarIdentifier) { cal in
+                    ForEach(colors.prefix(4), id: \.calendarIdentifier) { cal in
                         Circle().fill(cal.cgColor.map { Color(cgColor: $0) } ?? .iris)
                             .frame(width: 5, height: 5)
                     }

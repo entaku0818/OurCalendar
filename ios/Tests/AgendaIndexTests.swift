@@ -23,3 +23,12 @@ final class AgendaIndexTests: XCTestCase {
         XCTAssertEqual(groups[start.addingTimeInterval(23 * 3600)], [1])
     }
 }
+
+extension AgendaIndexTests {
+    func testOverlappingHoursAndAdjacentEvents() {
+        let slots = HourSlot.layout([(540, 600), (570, 630), (600, 625), (630, 690)])
+        XCTAssertEqual(slots.map(\.lane), [0, 1, 0, 0])
+        XCTAssertEqual(slots.map(\.lanes), [2, 2, 2, 1])
+        XCTAssertEqual(HourSlot.layout([(1435, 1435)]).first?.end, 1440)
+    }
+}
