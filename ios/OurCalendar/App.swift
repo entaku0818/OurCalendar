@@ -3,6 +3,8 @@ import EventKit
 
 @main
 struct OurCalendarApp: App {
+    private let runningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+    @StateObject private var purchases = PremiumStore()
     @StateObject private var inbox = Inbox()
     @Environment(\.scenePhase) private var phase
 
@@ -28,6 +30,7 @@ struct OurCalendarApp: App {
                                 } catch { inbox.error = error.localizedDescription }
                             }
                         }.buttonStyle(.borderedProminent)
+                        Button("購入の復元・管理") { inbox.offerPremium = true }
                     }
                 } else if let source = inbox.source, !inbox.targets.isEmpty {
                     TabView {
@@ -43,6 +46,16 @@ struct OurCalendarApp: App {
                 } else {
                     NavigationStack { Preferences(inbox: inbox) }
                 }
+            }
+            .sheet(isPresented: $inbox.offerPremium) { PremiumView().environmentObject(purchases) }
+            .task { if !runningTests { await purchases.observe() } }
+            .task(id: phase) {
+                guard !runningTests, phase == .active else { return }
+                await purchases.refresh()
+            }
+            .onChange(of: purchases.premium) {
+                inbox.premium = purchases.premium
+                inbox.refresh()
             }
             .tint(Color.iris)
             .environment(\.locale, Locale(identifier: "ja_JP"))
@@ -69,11 +82,17 @@ struct Preferences: View {
     @State private var targets = Set<String>()
     @State private var notify = false
     @State private var saving = false
+    @State private var pendingOnly = false
+    @State private var keyword = ""
+    @State private var mode = "busy"
 
     var body: some View {
         Form {
             Section {
-                Label("今日から7日間を中心に、1日最大5件を提案します。出張や宿泊は早めにお知らせします。", systemImage: "sparkles")
+                Button { inbox.offerPremium = true } label: {
+                    Label(inbox.premium ? "プレミアム利用中・購入管理" : "プレミアムを見る・購入を復元", systemImage: "crown")
+                }
+                Label(inbox.premium ? "おすすめの件数制限はありません。" : "おすすめは1日5件まで。手動の仕分けは無制限です。", systemImage: "sparkles")
                     .font(.subheadline)
             } header: { Text("共有のおすすめ") }
             Section("読み込むカレンダー") {
@@ -89,7 +108,8 @@ struct Preferences: View {
                         id: \.calendarIdentifier) { list in
                     let id = list.calendarIdentifier
                     Toggle(isOn: Binding(get: { targets.contains(id) }, set: { active in
-                        if active { targets.insert(id) } else { targets.remove(id) }
+                        if active && !targets.isEmpty && !inbox.premium { inbox.offerPremium = true }
+                        else if active { targets.insert(id) } else { targets.remove(id) }
                     })) {
                         HStack(spacing: 12) {
                             Circle().fill(list.cgColor.map { Color(cgColor: $0) } ?? .iris).frame(width: 11, height: 11)
@@ -101,21 +121,56 @@ struct Preferences: View {
                         }
                     }
                 }
-            } header: { Text("共有先・複数選択可") } footer: {
+            } header: { Text(inbox.premium ? "共有先・複数選択可" : "共有先・無料は1つまで") } footer: {
                 Text("標準カレンダーで家族などに共有済みのものを選んでください。共有相手は自動判別できません。相手のアプリは不要です。選択解除しても既存のコピーは残ります。")
             }
             Section {
                 Toggle(isOn: $notify) {
                     Label("毎朝9時に通知", systemImage: "bell")
                 }
-            } footer: { Text("未仕分けがない日にも通知します。") }
+                if notify {
+                    Toggle("未仕分けがある時だけ", isOn: Binding(get: { pendingOnly }, set: {
+                        if $0 && !inbox.premium { inbox.offerPremium = true } else { pendingOnly = $0 }
+                    }))
+                }
+            } footer: { Text(pendingOnly && notify ? "最終更新時に未仕分けがあれば次の朝9時に1回通知します。" : "毎朝の通知は未仕分けがない日にも届きます。") }
+            Section("仕分けルール") {
+                if inbox.premium {
+                    TextField("件名に含む言葉（例：出張）", text: $keyword)
+                    Picker("共有範囲", selection: $mode) {
+                        Text("時間だけ").tag("busy")
+                        Text("詳細").tag("detail")
+                        Text("共有しない").tag("private")
+                    }
+                    Button("ルールを追加") {
+                        let rule = SortRule(id: UUID(), keyword: keyword.trimmingCharacters(in: .whitespacesAndNewlines),
+                                            action: mode, source: source, targets: targets)
+                        inbox.updateRules((inbox.settings.rules ?? []) + [rule])
+                        keyword = ""
+                    }.disabled(keyword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                               targets.isEmpty || Set(inbox.settings.targets) != targets || source != inbox.settings.source)
+                    Text("先に共有先を保存してください。仕分け画面でルールを適用すると、同じ共有先の予定に上から最初に一致したルールを使います。").font(.caption)
+                } else {
+                    Button("ルールでまとめて仕分け") { inbox.offerPremium = true }
+                }
+                ForEach(inbox.settings.rules ?? []) { rule in
+                    HStack {
+                        Text(rule.keyword + " → " + (labels[rule.action] ?? ""))
+                        if rule.targets != targets || rule.source != source { Text("停止中").font(.caption) }
+                        Spacer()
+                        Button("削除", role: .destructive) {
+                            inbox.updateRules((inbox.settings.rules ?? []).filter { $0.id != rule.id })
+                        }
+                    }
+                }
+            }
             Section {
                 Button {
                     saving = true
                     Task {
-                        await inbox.configure(source: source, targets: Array(targets), notify: notify)
+                        await inbox.configure(source: source, targets: Array(targets), notify: notify, pendingOnly: notify && pendingOnly)
                         saving = false
-                        if inbox.error == nil { inbox.error = "設定を保存しました。" }
+                        if inbox.error == nil && !inbox.offerPremium { inbox.error = "設定を保存しました。" }
                     }
                 } label: {
                     Text(saving ? "保存中…" : "設定を保存").frame(maxWidth: .infinity)
@@ -130,6 +185,7 @@ struct Preferences: View {
             source = inbox.source?.calendarIdentifier ?? ""
             targets = Set(inbox.targets.map(\.calendarIdentifier))
             notify = inbox.settings.notify
+            pendingOnly = inbox.settings.pendingOnly == true
         }
     }
 }
@@ -233,6 +289,19 @@ private struct QueueView: View {
                 if inbox.targets.count < inbox.settings.targets.count {
                     Text("一部のカレンダーを確認できません。設定をご確認ください。").foregroundStyle(.orange)
                 }
+                if !inbox.premium && inbox.settings.targets.count > 1 {
+                    Button("共有先を1つに絞るか、プレミアムを利用してください") { inbox.offerPremium = true }
+                }
+                if inbox.premium && !(inbox.settings.rules ?? []).isEmpty {
+                    Button("ルールでまとめて仮仕分け") {
+                        let before = inbox.drafts.items.count
+                        inbox.applyRules()
+                        if inbox.drafts.items.count > before { reviewing = true }
+                        else { inbox.error = "対象の予定がありません。" }
+                    }
+                } else if !inbox.premium && inbox.completed {
+                    Button("次回からルールでまとめて仕分け") { inbox.offerPremium = true }
+                }
                 if inbox.analyzing {
                     HStack {
                         ProgressView()
@@ -248,6 +317,9 @@ private struct QueueView: View {
                     }
                     eventCard(entry, group: group).id(entry.eventKey)
                     Decisions { choose(group, $0) }
+                    if let event = entry.original, event.hasRecurrenceRules {
+                        seriesMenu(event)
+                    }
                     Text("左右にフリックして、最後にまとめて確認")
                         .font(.footnote).foregroundStyle(.secondary)
                 } else if !inbox.analyzing {
@@ -296,6 +368,16 @@ private struct QueueView: View {
         .refreshable { await MainActor.run { inbox.refresh() } }
         .safeAreaInset(edge: .bottom) { DraftBar(inbox: inbox, reviewing: $reviewing) }
         .sheet(isPresented: $reviewing) { BatchReview(inbox: inbox) }
+    }
+
+    private func seriesMenu(_ event: EKEvent) -> some View {
+        Menu("以降の繰り返しもまとめて仕分け") {
+            ForEach(["detail", "busy", "private"], id: \.self) { action in
+                Button(labels[action] ?? "") {
+                    if inbox.stageSeries(event, action: action) { reviewing = true }
+                }
+            }
+        }
     }
 
     private func eventCard(_ entry: Entry, group: [Entry]) -> some View {
@@ -359,6 +441,15 @@ private struct OtherEvents: View {
                     if let first = group.first {
                         let row = first.row
                         Menu {
+                            if let event = first.original, event.hasRecurrenceRules {
+                                Menu("以降の繰り返しもまとめて仕分け") {
+                                    ForEach(["detail", "busy", "private"], id: \.self) { action in
+                                        Button(labels[action] ?? "") {
+                                            if inbox.stageSeries(event, action: action) { reviewing = true }
+                                        }
+                                    }
+                                }
+                            }
                             ForEach(["detail", "busy", "private"], id: \.self) { action in
                                 Button(labels[action] ?? "") {
                                     if let item = SortPreview.make(group, inbox: inbox, action: action) {

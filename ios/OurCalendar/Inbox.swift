@@ -56,6 +56,9 @@ struct Entry {
 }
 
 @MainActor final class Inbox: ObservableObject {
+    @Published var premium = false
+    @Published var offerPremium = false
+    @Published var completed = false
     let store = EKEventStore()
     let center = UNUserNotificationCenter.current()
     let reminder = "ourcalendar.pending"
@@ -149,6 +152,52 @@ struct Entry {
         lists.filter { settings.targets.contains($0.calendarIdentifier) && $0.allowsContentModifications }
     }
 
+    func updateRules(_ rules: [SortRule]) {
+        let previous = settings.rules
+        settings.rules = rules
+        do { try save(); refresh() }
+        catch { settings.rules = previous; self.error = error.localizedDescription }
+    }
+
+    func stageSeries(_ event: EKEvent, action: String) -> Bool {
+        guard premium else { offerPremium = true; return false }
+        let count = drafts.items.count
+        for group in pending {
+            guard let next = group.first?.original, next.hasRecurrenceRules,
+                  next.calendarItemIdentifier == event.calendarItemIdentifier,
+                  next.startDate >= event.startDate,
+                  let item = SortPreview.make(group, inbox: self, action: action) else { continue }
+            drafts.stage(item)
+        }
+        return drafts.items.count > count
+    }
+
+    func applyRules() {
+        guard premium, let rules = settings.rules else { return }
+        for group in pending {
+            guard let event = group.first?.original, event.endDate > Date(),
+                  let rule = rules.first(where: {
+                      $0.matches(event.title ?? "", source: settings.source, targets: Set(group.map(\.target)))
+                  }), let preview = SortPreview.make(group, inbox: self, action: rule.action) else { continue }
+            drafts.stage(preview)
+        }
+    }
+
+    private func updateReminder() {
+        center.removePendingNotificationRequests(withIdentifiers: [reminder])
+        guard authorized, settings.notify else { return }
+        let conditional = settings.pendingOnly == true
+        if conditional && (!premium || pending.isEmpty) { return }
+        let content = UNMutableNotificationContent()
+        content.title = "共有し忘れはありませんか？"
+        content.body = "予定を開いて仕分けを確認しましょう。"
+        content.sound = .default
+        let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 9), repeats: !conditional)
+        center.add(UNNotificationRequest(identifier: reminder, content: content, trigger: trigger)) { error in
+            if let error { Task { @MainActor in self.error = error.localizedDescription } }
+        }
+    }
+
     func refresh() {
         analysis?.cancel()
         analysis = nil
@@ -158,7 +207,7 @@ struct Entry {
         authorized = EKEventStore.authorizationStatus(for: .event) == .fullAccess
         rows = []
         lists = []
-        guard authorized else { drafts = DraftBatch(); return }
+        guard authorized else { drafts = DraftBatch(); updateReminder(); return }
         do {
             if FileManager.default.fileExists(atPath: file.path) {
                 settings = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: file))
@@ -173,12 +222,17 @@ struct Entry {
                 }
             }
             recommend()
+            updateReminder()
         } catch {
             self.error = "仕分け履歴を読み込めません。\(error.localizedDescription)"
         }
     }
 
-    func configure(source: String, targets: [String], notify: Bool) async {
+    func configure(source: String, targets: [String], notify: Bool, pendingOnly: Bool) async {
+        guard Plan.allows(targets.count, premium: premium), !pendingOnly || premium else {
+            offerPremium = true
+            return
+        }
         do {
             guard !targets.contains(source), !targets.isEmpty,
                   store.calendar(withIdentifier: source) != nil,
@@ -193,17 +247,9 @@ struct Entry {
             settings.source = source
             settings.targets = targets
             settings.notify = notify
+            settings.pendingOnly = pendingOnly
             do { try save() } catch { settings = previous; throw error }
             refresh()
-            center.removePendingNotificationRequests(withIdentifiers: [reminder])
-            if notify {
-                let content = UNMutableNotificationContent()
-                content.title = "共有し忘れはありませんか？"
-                content.body = "今日の予定を開いて仕分けを確認しましょう。"
-                content.sound = .default
-                let trigger = UNCalendarNotificationTrigger(dateMatching: DateComponents(hour: 9, minute: 0), repeats: true)
-                try await center.add(UNNotificationRequest(identifier: reminder, content: content, trigger: trigger))
-            }
         } catch { self.error = error.localizedDescription }
     }
 
@@ -216,6 +262,10 @@ struct Entry {
     }
 
     private func apply(_ decisions: [String: String], batch: Bool) {
+        guard Plan.allows(settings.targets.count, premium: premium) else {
+            error = "無料プランでは設定で共有先を1つに絞ってください。既存のコピーは残ります。"
+            return
+        }
         defer { refresh() }
         do {
             // Re-read from an independent store so the agenda keeps valid EventKit objects.
@@ -250,7 +300,7 @@ struct Entry {
             for (item, action, calendar) in plan {
                 try reflect(item, action: action, calendar: calendar, store: store)
             }
-            if batch { drafts = DraftBatch() }
+            if batch { drafts = DraftBatch(); completed = true }
         } catch {
             self.error = "処理を完了できませんでした。共有先をご確認ください。\n\(error.localizedDescription)"
         }
@@ -345,7 +395,7 @@ extension Inbox {
             }
         }
         let consumed = settings.reviewedToday?.filter { calendar.isDate($0.value, inSameDayAs: now) }.count ?? 0
-        let remaining = max(0, 5 - consumed)
+        let remaining = Plan.remaining(consumed, premium: premium)
         func publish(_ ratings: [String: Suggestion]) {
             let index = Dictionary(uniqueKeysWithValues: groups.compactMap { group in
                 group.first.map { ($0.eventKey, group) }

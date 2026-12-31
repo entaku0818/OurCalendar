@@ -112,7 +112,22 @@ struct DraftBatch {
     }
 }
 
+struct SortRule: Codable, Identifiable {
+    let id: UUID
+    let keyword: String
+    let action: String
+    let source: String
+    let targets: Set<String>
+
+    func matches(_ title: String, source: String, targets: Set<String>) -> Bool {
+        self.source == source && self.targets == targets && !keyword.isEmpty &&
+            title.localizedStandardContains(keyword)
+    }
+}
+
 struct Settings: Codable {
+    var rules: [SortRule]?
+    var pendingOnly: Bool?
     var source = ""
     var targets: [String] = []
     var notify = false

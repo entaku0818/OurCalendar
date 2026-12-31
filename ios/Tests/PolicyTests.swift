@@ -1,3 +1,4 @@
+@testable import OurCalendar
 import XCTest
 
 final class PolicyTests: XCTestCase {
