@@ -4,6 +4,14 @@ import StoreKit
 import StoreKitTest
 
 final class PremiumTests: XCTestCase {
+    func testSevenDayTrialRepresentations() {
+        XCTAssertTrue(Plan.isSevenDayTrial(unit: .day, value: 7, count: 1))
+        XCTAssertTrue(Plan.isSevenDayTrial(unit: .week, value: 1, count: 1))
+        XCTAssertFalse(Plan.isSevenDayTrial(unit: .day, value: 1, count: 1))
+        XCTAssertFalse(Plan.isSevenDayTrial(unit: .week, value: 1, count: 2))
+        XCTAssertFalse(Plan.isSevenDayTrial(unit: .month, value: 1, count: 1))
+    }
+
     func testFreeAndPremium() {
         XCTAssertTrue(Plan.allows(1, premium: false))
         XCTAssertFalse(Plan.allows(2, premium: false))

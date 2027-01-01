@@ -13,6 +13,11 @@ enum Plan: String, CaseIterable, Identifiable {
         }
     }
 
+    static func isSevenDayTrial(unit: StoreKit.Product.SubscriptionPeriod.Unit, value: Int, count: Int) -> Bool {
+        guard count == 1 else { return false }
+        return (unit == .day && value == 7) || (unit == .week && value == 1)
+    }
+
     static func access(_ identifier: String?) -> Set<String> {
         guard let identifier, allCases.contains(where: { $0.id == identifier }) else { return [] }
         return [identifier]
@@ -119,7 +124,7 @@ enum Plan: String, CaseIterable, Identifiable {
             }
             if let info = products[Plan.yearly.id]?.subscription,
                let offer = info.introductoryOffer, offer.paymentMode == .freeTrial,
-               offer.period.unit == .week, offer.period.value == 1 {
+               Plan.isSevenDayTrial(unit: offer.period.unit, value: offer.period.value, count: offer.periodCount) {
                 trial = await info.isEligibleForIntroOffer
             }
             if products.count != ids.count { message = "取得できない商品があります。時間をおいて再試行してください。" }

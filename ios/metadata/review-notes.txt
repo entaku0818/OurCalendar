@@ -1,0 +1,6 @@
+No sign-in is required. The app is localized in Japanese. Please use two test calendars and sample events rather than personal data.
+
+1. In Apple Calendar, create two writable calendars named Personal and Family. Create a sample event titled 保護者会 in Personal for tomorrow. No invitation or second account is needed to test copying.
+2. Open the app and grant full calendar access. In 設定, select Personal under 個人用 and enable Family as the destination. Tap 設定を保存.
+3. In 仕分け, select 時間だけ for the sample. If it is not recommended, use その他の予定を見る. Review the destination and tap まとめて確定. The Family copy is titled 予定あり and omits location and notes. The original remains unchanged. Select カレンダー to compare the two events in the weekly view.
+4. To access purchases without calendar permission, tap 購入の復元・管理 on the welcome screen. After setup, go to 設定 and tap プレミアムを見る・購入を復元. The monthly and annual subscriptions and the lifetime non-consumable unlock the same features, including multiple destinations and sorting rules. Use 購入を復元 to restore purchases.
