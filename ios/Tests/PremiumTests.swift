@@ -29,6 +29,7 @@ final class PremiumTests: XCTestCase {
         session.locale = Locale(identifier: "ja_JP")
         session.storefront = "JPN"
         session.disableDialogs = true
+        session.timeRate = .oneRenewalEveryTwoSeconds
         session.clearTransactions()
         defer { session.clearTransactions() }
         let store = PremiumStore()
@@ -59,14 +60,22 @@ final class PremiumTests: XCTestCase {
             let relaunched = PremiumStore()
             await relaunched.refresh()
             XCTAssertTrue(relaunched.premium)
+            let item = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == plan.id })
             if plan == .lifetime {
-                let item = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == plan.id })
                 try session.refundTransaction(identifier: item.identifier)
-                for _ in 0..<30 {
-                    await relaunched.refresh()
-                    if !relaunched.premium { break }
-                    try await Task.sleep(for: .milliseconds(100))
-                }
+            } else {
+                try session.disableAutoRenewForTransaction(identifier: item.identifier)
+            }
+            for _ in 0..<60 {
+                await relaunched.refresh()
+                if !relaunched.premium { break }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            XCTAssertFalse(relaunched.premium, plan.id)
+            if plan == .yearly {
+                await relaunched.load()
+                XCTAssertNotNil(relaunched.products[plan.id])
+                XCTAssertFalse(relaunched.trial)
                 XCTAssertFalse(relaunched.premium)
             }
         }
