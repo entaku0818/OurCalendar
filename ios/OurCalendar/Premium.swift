@@ -228,7 +228,9 @@ struct PremiumView: View {
                     Button("購入を復元") { Task { await store.perform(nil) } }
                     Button("サブスクリプションの管理") { manage = true }
                     SwiftUI.Link("利用規約", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
-                    NavigationLink("プライバシー") {
+                    SwiftUI.Link("プライバシーポリシー", destination: URL(string: "https://entaku-ourcalendar.web.app/privacy.html")!)
+                    SwiftUI.Link("サポート・お問い合わせ", destination: URL(string: "https://entaku-ourcalendar.web.app/")!)
+                    NavigationLink("データの取り扱いについて") {
                         ScrollView {
                             Text("予定の読み取りと仕分けは端末内で行います。設定・仕分け履歴・ルールは端末内に保存します。確定した予定は選択したカレンダーに書き込まれ、提供元の設定に従って同期されます。通知は端末内で処理します。購入にはAppleのStoreKitを使用し、購入の検証・復元と利用権の管理のためRevenueCatに匿名のユーザーID、購入情報、端末・アプリ情報を送信します。予定や仕分けルールは送信しません。").padding()
                         }.navigationTitle("プライバシー")
