@@ -19,7 +19,9 @@ import (
 func main() {
 	// Load .env file in development
 	if os.Getenv("ENV") != "production" {
-		godotenv.Load()
+		if err := godotenv.Load(); err != nil && !os.IsNotExist(err) {
+			log.Print("Could not load .env, using environment variables")
+		}
 	}
 
 	cfg := config.Load()
@@ -56,7 +58,9 @@ func main() {
 
 	// Health check
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("OK"))
+		if _, err := w.Write([]byte("OK")); err != nil {
+			log.Printf("Write health response: %v", err)
+		}
 	})
 
 	// API routes

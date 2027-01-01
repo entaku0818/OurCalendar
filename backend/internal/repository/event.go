@@ -76,7 +76,6 @@ func (r *EventRepository) List(ctx context.Context, filter ListEventsFilter) ([]
 	if filter.EndDate != nil {
 		query += ` AND e.end_at <= $` + string(rune('0'+argNum))
 		args = append(args, *filter.EndDate)
-		argNum++
 	}
 
 	query += ` ORDER BY e.start_at ASC`

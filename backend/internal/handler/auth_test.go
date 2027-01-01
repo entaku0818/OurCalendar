@@ -91,7 +91,9 @@ func TestWriteError(t *testing.T) {
 	}
 
 	var response map[string]string
-	json.NewDecoder(rec.Body).Decode(&response)
+	if err := json.NewDecoder(rec.Body).Decode(&response); err != nil {
+		t.Fatalf("decode error response: %v", err)
+	}
 
 	if response["error"] != "test error" {
 		t.Errorf("expected error 'test error', got '%s'", response["error"])

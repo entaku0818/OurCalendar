@@ -1,18 +1,15 @@
 package config
 
-import (
-	"os"
-	"testing"
-)
+import "testing"
 
 func TestLoad_DefaultValues(t *testing.T) {
 	// Clear any existing env vars
-	os.Unsetenv("PORT")
-	os.Unsetenv("ENV")
-	os.Unsetenv("SUPABASE_URL")
-	os.Unsetenv("SUPABASE_KEY")
-	os.Unsetenv("JWT_SECRET")
-	os.Unsetenv("GOOGLE_CLIENT_ID")
+	t.Setenv("PORT", "")
+	t.Setenv("ENV", "")
+	t.Setenv("SUPABASE_URL", "")
+	t.Setenv("SUPABASE_KEY", "")
+	t.Setenv("JWT_SECRET", "")
+	t.Setenv("GOOGLE_CLIENT_ID", "")
 
 	cfg := Load()
 
@@ -34,19 +31,11 @@ func TestLoad_DefaultValues(t *testing.T) {
 }
 
 func TestLoad_CustomValues(t *testing.T) {
-	os.Setenv("PORT", "3000")
-	os.Setenv("ENV", "production")
-	os.Setenv("SUPABASE_URL", "postgres://test")
-	os.Setenv("JWT_SECRET", "custom-secret")
-	os.Setenv("GOOGLE_CLIENT_ID", "test-client-id")
-
-	defer func() {
-		os.Unsetenv("PORT")
-		os.Unsetenv("ENV")
-		os.Unsetenv("SUPABASE_URL")
-		os.Unsetenv("JWT_SECRET")
-		os.Unsetenv("GOOGLE_CLIENT_ID")
-	}()
+	t.Setenv("PORT", "3000")
+	t.Setenv("ENV", "production")
+	t.Setenv("SUPABASE_URL", "postgres://test")
+	t.Setenv("JWT_SECRET", "custom-secret")
+	t.Setenv("GOOGLE_CLIENT_ID", "test-client-id")
 
 	cfg := Load()
 
