@@ -1,0 +1,15 @@
+{
+  "hosting": {
+    "site": "entaku-ourcalendar",
+    "public": "public",
+    "ignore": ["**/.*"],
+    "headers": [{
+      "source": "**",
+      "headers": [
+        {"key": "Content-Security-Policy", "value": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"},
+        {"key": "Referrer-Policy", "value": "no-referrer"},
+        {"key": "X-Content-Type-Options", "value": "nosniff"}
+      ]
+    }]
+  }
+}
