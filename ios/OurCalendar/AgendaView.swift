@@ -137,7 +137,8 @@ struct AgendaView: View {
     }
 
     private let gutter: CGFloat = 40
-    private let hour: CGFloat = 60
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var hour: CGFloat { sizeClass == .regular ? 78 : 60 }
 
     private func minute(_ time: Date) -> Int {
         calendar.component(.hour, from: time) * 60 + calendar.component(.minute, from: time)
@@ -204,11 +205,11 @@ struct AgendaView: View {
                         VStack(alignment: .leading, spacing: 1) {
                             if width >= 39 && slot.end - slot.start >= 38 {
                                 Text(String(format: "%d:%02d", slot.start / 60, slot.start % 60))
-                                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                                    .font(.system(size: width >= 80 ? 13 : 10, weight: .semibold).monospacedDigit())
                                     .lineLimit(1).minimumScaleFactor(0.8)
                             }
                             Text(event.title ?? "予定")
-                                .font(.system(size: 11, weight: .medium))
+                                .font(.system(size: width >= 80 ? 15 : 11, weight: .medium))
                                 .multilineTextAlignment(.leading)
                         }
                             .padding(.leading, 4).padding(.trailing, 1).padding(.vertical, 2)

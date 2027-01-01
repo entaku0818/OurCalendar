@@ -46,9 +46,16 @@ struct Entry {
         var time = ""
         if let start = event?.startDate, let end = event?.endDate {
             if event?.isAllDay == true {
-                time = formatter.string(from: start) + "〜" + formatter.string(from: end.addingTimeInterval(-1)) + " 終日"
+                let last = max(start, end.addingTimeInterval(-1))
+                time = formatter.string(from: start)
+                if !Calendar.current.isDate(start, inSameDayAs: last) {
+                    time += "〜" + formatter.string(from: last)
+                }
+                time += " 終日"
             } else {
-                time = formatter.string(from: start) + "〜" + formatter.string(from: end)
+                time = formatter.string(from: start)
+                if Calendar.current.isDate(start, inSameDayAs: end) { formatter.dateFormat = "HH:mm" }
+                time += "〜" + formatter.string(from: end)
             }
         }
         return ["title": event?.title ?? "元の予定を確認できません", "time": time]

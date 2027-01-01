@@ -4,11 +4,22 @@ import EventKit
 import SwiftUI
 import XCTest
 
+private struct ScreenshotTabs<Content: View>: View {
+    let selection: Int
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        TabView(selection: .constant(selection), content: content)
+    }
+}
+
 final class AgendaRenderTests: XCTestCase {
     @MainActor func testWeekWithLocalEvents() async throws {
         try XCTSkipUnless(EKEventStore.authorizationStatus(for: .event) == .fullAccess,
                           "Requires a simulator with calendar permission.")
-        let store = EKEventStore()
+        let file = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let inbox = Inbox(historyFile: file)
+        let store = inbox.store
         let local = try XCTUnwrap(store.sources.first { $0.sourceType == .local })
         func makeList(_ title: String, color: UIColor) throws -> EKCalendar {
             let list = EKCalendar(for: .event, eventStore: store)
@@ -59,22 +70,58 @@ final class AgendaRenderTests: XCTestCase {
         let root = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap {
             ($0 as? UIWindowScene)?.keyWindow?.rootViewController
         }.first)
-        let view = NavigationStack {
-            AgendaView(store: store, source: source, targets: [family], onChange: {})
-        }.environment(\.calendar, cal).environment(\.locale, Locale(identifier: "ja_JP")).tint(Color.iris)
-        let screen = UIHostingController(rootView: view)
+        let nextDay = cal.component(.weekday, from: Date())
+        try add(source, "保護者会", nextDay, 14, 90)
+        try add(source, "歯科検診", nextDay + 1, 10, 60)
+        try add(source, "チームの会食", nextDay + 2, 19, 120)
+        inbox.refresh()
+        inbox.settings.source = source.calendarIdentifier
+        inbox.settings.targets = [family.calendarIdentifier]
+        try inbox.save()
+        inbox.refresh()
+        func tabs(_ index: Int) -> some View {
+            ScreenshotTabs(selection: index) {
+                NavigationStack { QueueView(inbox: inbox) }
+                    .tabItem { Label("仕分け", systemImage: "tray") }
+                    .badge(inbox.remaining.count).tag(0)
+                NavigationStack { AgendaView(store: store, source: source, targets: [family], onChange: inbox.refresh) }
+                    .tabItem { Label("カレンダー", systemImage: "calendar") }.tag(1)
+                NavigationStack { Preferences(inbox: inbox) }
+                    .tabItem { Label("設定", systemImage: "gearshape") }.tag(2)
+            }
+        }
+        func host<V: View>(_ view: V) -> UIViewController {
+            UIHostingController(rootView: view.environment(\.calendar, cal)
+                .environment(\.locale, Locale(identifier: "ja_JP")).tint(Color.iris))
+        }
+        func capture(_ screen: UIViewController, _ name: String) async throws {
+            try await Task.sleep(for: .seconds(1))
+            let window = try XCTUnwrap(screen.view.window)
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                XCTAssertTrue(window.drawHierarchy(in: window.bounds, afterScreenUpdates: true))
+            }
+            let attachment = XCTAttachment(image: image)
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            self.add(attachment)
+        }
+        let weekScreen = host(tabs(1))
+        weekScreen.modalPresentationStyle = .fullScreen
+        root.present(weekScreen, animated: false)
+        try await capture(weekScreen, "Week")
+        weekScreen.dismiss(animated: false)
+        await Task.yield()
+        let screen = host(tabs(0))
         screen.modalPresentationStyle = .fullScreen
         root.present(screen, animated: false)
         defer { screen.dismiss(animated: false) }
-        try await Task.sleep(for: .seconds(1))
-        let window = try XCTUnwrap(screen.view.window)
-        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
-            XCTAssertTrue(window.drawHierarchy(in: window.bounds, afterScreenUpdates: true))
+        try await capture(screen, "Queue")
+        for (title, action) in [("保護者会", "detail"), ("歯科検診", "busy"), ("チームの会食", "private")] {
+            let entry = try XCTUnwrap(inbox.rows.first { $0.original?.title == title })
+            inbox.drafts.stage(try XCTUnwrap(SortPreview.make([entry], inbox: inbox, action: action)))
         }
-        let attachment = XCTAttachment(image: image)
-        attachment.name = "Week"
-        attachment.lifetime = .keepAlways
-        self.add(attachment)
+        screen.present(host(BatchReview(inbox: inbox)), animated: false)
+        try await capture(screen, "Review")
     }
 }
 #endif

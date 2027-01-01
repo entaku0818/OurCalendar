@@ -76,6 +76,14 @@ extension EKCalendar {
     var displayName: String { "\(title)（\(source?.title ?? "")）· \(calendarIdentifier.suffix(4))" }
 }
 
+extension Inbox {
+    func destinationName(_ id: String) -> String {
+        guard let list = targets.first(where: { $0.calendarIdentifier == id }) else { return "不明" }
+        let ambiguous = lists.contains { $0.calendarIdentifier != id && $0.title == list.title }
+        return ambiguous ? list.displayName : list.title
+    }
+}
+
 struct Preferences: View {
     @ObservedObject var inbox: Inbox
     @State private var source = ""
@@ -232,7 +240,7 @@ private struct HistoryView: View {
 
     func card(_ entry: Entry) -> some View {
         let row = entry.row
-        let name = inbox.targets.first { $0.calendarIdentifier == entry.target }?.displayName ?? ""
+        let name = inbox.destinationName(entry.target)
         return VStack(alignment: .leading, spacing: 9) {
             Text(name).font(.subheadline.bold()).foregroundStyle(Color.iris)
             Text(row["title"] ?? "").font(.headline)
@@ -271,7 +279,7 @@ private struct HistoryView: View {
         }, id: \.self) { action in
             Button(labels[action] ?? "") {
                 let row = entry.row
-                let name = inbox.targets.first { $0.calendarIdentifier == entry.target }?.displayName ?? ""
+                let name = inbox.destinationName(entry.target)
                 let info: String
                 switch action {
                 case "detail": info = "件名と場所を共有します。\n" + (entry.original?.location ?? "")
@@ -286,7 +294,7 @@ private struct HistoryView: View {
     }
 }
 
-private struct QueueView: View {
+struct QueueView: View {
     @ObservedObject var inbox: Inbox
     @State private var reviewing = false
     @GestureState private var offset: CGFloat = 0
@@ -373,7 +381,7 @@ private struct QueueView: View {
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.primary)
                 .background(Color.paper, in: RoundedRectangle(cornerRadius: 20))
-            }.padding(20)
+            }.frame(maxWidth: 640).padding(20).frame(maxWidth: .infinity)
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("予定の仕分け")
@@ -431,7 +439,7 @@ extension SortPreview {
         return SortPreview(id: first.eventKey, title: row["title"] ?? "", time: row["time"] ?? "",
             location: first.original?.location ?? "",
             destinations: group.map { item in
-                Destination(id: item.key, name: inbox.targets.first { $0.calendarIdentifier == item.target }?.displayName ?? "不明", action: action)
+                Destination(id: item.key, name: inbox.destinationName(item.target), action: action)
             })
     }
 }
@@ -502,7 +510,7 @@ private struct DraftBar: View {
     }
 }
 
-private struct BatchReview: View {
+struct BatchReview: View {
     @ObservedObject var inbox: Inbox
     @Environment(\.dismiss) private var dismiss
 
