@@ -125,7 +125,38 @@ struct SortRule: Codable, Identifiable {
     }
 }
 
+enum ShareWriteError: LocalizedError {
+    case unresolved
+    var errorDescription: String? { "共有結果が未確認です。「変更と履歴」で共有先を確認してください。" }
+}
+
 struct Settings: Codable {
+    // A new EventKit copy and the local JSON file cannot be committed atomically.
+    // Store only the hashed occurrence + destination ID, never an event title.
+    var pendingCreates: Set<String>?
+
+    func commitCreation(id: String, persist: (Settings) throws -> Void,
+                        write: (inout Settings) throws -> Void) throws -> Settings {
+        guard pendingCreates?.contains(id) != true, links[id]?.copyID == nil else {
+            throw ShareWriteError.unresolved
+        }
+        var next = self
+        next.pendingCreates = (pendingCreates ?? []).union([id])
+        try persist(next)
+        try write(&next)
+        guard next.links[id]?.copyID != nil, next.links[id]?.fingerprint != nil else {
+            throw ShareWriteError.unresolved
+        }
+        next.pendingCreates?.remove(id)
+        try persist(next)
+        return next
+    }
+
+    func creationStatus(id: String, otherwise status: String) -> String {
+        guard pendingCreates?.contains(id) == true else { return status }
+        return status == "duplicate" ? "duplicate" : "unresolved"
+    }
+
     var rules: [SortRule]?
     var pendingOnly: Bool?
     var source = ""
@@ -151,4 +182,42 @@ struct Settings: Codable {
 func digest(_ values: String...) -> String {
     let data = Data(values.map { "\($0.utf8.count):\($0)" }.joined().utf8)
     return Data(SHA256.hash(data: data)).base64EncodedString()
+}
+
+final class ShareHistory {
+    private let file: URL
+    private var snapshot: Data?
+    private var loaded = false
+
+    init(file: URL) { self.file = file }
+
+    private func read() throws -> Data? {
+        do { return try Data(contentsOf: file) }
+        catch CocoaError.fileReadNoSuchFile { return nil }
+    }
+
+    func load() throws -> Settings {
+        loaded = false
+        let data = try read()
+        let settings = try data.map { try JSONDecoder().decode(Settings.self, from: $0) } ?? Settings()
+        snapshot = data
+        loaded = true
+        return settings
+    }
+
+    func validate() throws {
+        guard loaded, try read() == snapshot else {
+            throw NSError(domain: "ShareHistory", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "仕分け履歴を再読み込みしてから、もう一度お試しください。"
+            ])
+        }
+    }
+
+    func save(_ settings: Settings) throws {
+        try validate()
+        let data = try JSONEncoder().encode(settings)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try data.write(to: file, options: [.atomic, .completeFileProtection])
+        snapshot = data
+    }
 }

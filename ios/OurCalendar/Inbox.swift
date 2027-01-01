@@ -60,10 +60,15 @@ struct Entry {
     @Published var offerPremium = false
     @Published var completed = false
     let store = EKEventStore()
+    private lazy var writeStore = EKEventStore()
     let center = UNUserNotificationCenter.current()
     let reminder = "ourcalendar.pending"
-    let file = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("device-share.json")
+    private let history: ShareHistory
+
+    init(historyFile: URL = URL.applicationSupportDirectory.appendingPathComponent("device-share.json")) {
+        history = ShareHistory(file: historyFile)
+    }
+
     var settings = Settings()
     @Published var rows: [Entry] = []
     @Published var lists: [EKCalendar] = []
@@ -92,9 +97,10 @@ struct Entry {
             .map { indices in indices.map { rows[$0] } }
     }
 
-    func save() throws {
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(settings).write(to: file, options: [.atomic, .completeFileProtection])
+    func save() throws { try persist(settings) }
+
+    private func persist(_ settings: Settings) throws {
+        try history.save(settings)
     }
 
     func entries(in store: EKEventStore) -> [Entry] {
@@ -130,7 +136,7 @@ struct Entry {
                                                 copy: copy.flatMap(fingerprint), duplicate: duplicate)
                 result.append(Entry(eventKey: digest(source, event.calendarItemIdentifier, occurrence),
                                     id: id, target: target, original: event, copy: copy,
-                                    status: status, mode: link?.mode ?? ""))
+                                    status: settings.creationStatus(id: id, otherwise: status), mode: link?.mode ?? ""))
             }
             for (id, link) in settings.links where link.source == source && link.target == target
                 && link.end > from && link.start < until && !seen.contains(id) && link.mode != "private" {
@@ -209,9 +215,7 @@ struct Entry {
         lists = []
         guard authorized else { drafts = DraftBatch(); updateReminder(); return }
         do {
-            if FileManager.default.fileExists(atPath: file.path) {
-                settings = try JSONDecoder().decode(Settings.self, from: Data(contentsOf: file))
-            }
+            settings = try history.load()
             lists = store.calendars(for: .event)
             rows = entries(in: store)
             if !drafts.items.isEmpty {
@@ -257,6 +261,18 @@ struct Entry {
         apply([key: action], batch: false)
     }
 
+    func acknowledgeAbsentCopy(key: String) {
+        defer { refresh() }
+        writeStore.reset()
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess,
+              let entry = entries(in: writeStore).first(where: { $0.key == key && $0.status == "unresolved" })
+        else { error = "予定または共有先が変わりました。再確認してください。"; return }
+        var next = settings
+        next.pendingCreates?.remove(entry.id)
+        do { try persist(next); settings = next }
+        catch { self.error = error.localizedDescription }
+    }
+
     func commitDrafts() {
         apply(drafts.decisions, batch: true)
     }
@@ -267,9 +283,12 @@ struct Entry {
             return
         }
         defer { refresh() }
+        var recorded = 0
         do {
+            try history.validate()
             // Re-read from an independent store so the agenda keeps valid EventKit objects.
-            let store = EKEventStore()
+            let store = writeStore
+            store.reset()
             guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else {
                 throw failure("カレンダーへのアクセスを許可してください。")
             }
@@ -298,15 +317,26 @@ struct Entry {
                 return (item, action, calendar)
             }
             for (item, action, calendar) in plan {
-                try reflect(item, action: action, calendar: calendar, store: store)
+                let write: (inout Settings) throws -> Void = { next in
+                    try self.reflect(item, action: action, calendar: calendar, store: store, settings: &next)
+                }
+                if item.copy == nil && (action == "detail" || action == "busy") {
+                    settings = try settings.commitCreation(id: item.id, persist: persist, write: write)
+                } else {
+                    var next = settings
+                    try write(&next)
+                    try persist(next)
+                    settings = next
+                }
+                recorded += 1
             }
             if batch { drafts = DraftBatch(); completed = true }
         } catch {
-            self.error = "処理を完了できませんでした。共有先をご確認ください。\n\(error.localizedDescription)"
+            self.error = "仕分け結果を保存した件数は共有先ごとに計\(recorded)件です。未保存の予定も反映済みの場合があります。「変更と履歴」と共有先をご確認ください。\n\(error.localizedDescription)"
         }
     }
 
-    private func reflect(_ item: Entry, action: String, calendar: EKCalendar, store: EKEventStore) throws {
+    private func reflect(_ item: Entry, action: String, calendar: EKCalendar, store: EKEventStore, settings: inout Settings) throws {
         if let copy = item.copy {
             guard copy.calendar.calendarIdentifier == item.target,
                   let stamp = fingerprint(copy), stamp == settings.links[item.id]?.fingerprint else {
@@ -318,7 +348,6 @@ struct Entry {
         }
         guard let original = item.original else {
             settings.links.removeValue(forKey: item.id)
-            try save()
             return
         }
         var link = Link(source: settings.source, target: item.target, original: original.calendarItemIdentifier,
@@ -346,7 +375,6 @@ struct Entry {
             settings.reviewedToday = seen
         }
         settings.links[item.id] = link
-        try save()
     }
 }
 

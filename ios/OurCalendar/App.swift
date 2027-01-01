@@ -190,7 +190,7 @@ struct Preferences: View {
     }
 }
 
-private let labels = ["new":"未仕分け", "changed":"元の予定が変更されました", "missing":"元の予定が見つかりません",
+private let labels = ["unresolved":"共有結果が未確認です", "new":"未仕分け", "changed":"元の予定が変更されました", "missing":"元の予定が見つかりません",
                       "duplicate":"同じ予定の候補あり", "conflict":"共有先の確認が必要", "private":"非公開",
                       "busy":"時間のみ", "detail":"詳細", "remove":"コピーを削除"]
 
@@ -207,7 +207,7 @@ private struct HistoryView: View {
     var body: some View {
         List {
             Section("変更・削除の確認") {
-                ForEach(inbox.rows.filter { ["changed", "missing", "conflict", "duplicate"].contains($0.status) },
+                ForEach(inbox.rows.filter { ["changed", "missing", "conflict", "duplicate", "unresolved"].contains($0.status) },
                         id: \.id) { card($0) }
             }
             Section("仕分け済み") {
@@ -218,7 +218,13 @@ private struct HistoryView: View {
         .navigationTitle("変更と履歴")
         .refreshable { await MainActor.run { inbox.refresh() } }
         .alert(item: $decision) { choice in
-            Alert(title: Text(labels[choice.action] ?? ""), message: Text(choice.explanation),
+            if choice.action == "acknowledge" {
+                return Alert(title: Text("共有先にコピーがないことを確認しましたか？"),
+                             message: Text(choice.explanation),
+                             primaryButton: .default(Text("仕分けに戻す")) { inbox.acknowledgeAbsentCopy(key: choice.id) },
+                             secondaryButton: .cancel(Text("戻る")))
+            }
+            return Alert(title: Text(labels[choice.action] ?? ""), message: Text(choice.explanation),
                   primaryButton: .default(Text("反映する")) { inbox.apply(key: choice.id, action: choice.action) },
                   secondaryButton: .cancel(Text("戻る")))
         }
@@ -235,7 +241,13 @@ private struct HistoryView: View {
             if ["changed", "missing"].contains(entry.status) {
                 Text("現在の共有範囲　" + (labels[entry.mode] ?? ""))
             }
-            if ["duplicate", "conflict"].contains(entry.status) {
+            if entry.status == "unresolved" {
+                Text("前回の共有が中断されました。同期後に標準カレンダーで同じ予定や「予定あり」がないか確認してください。").font(.footnote)
+                Button("コピーが見つからない場合") {
+                    decision = Decision(id: entry.key, action: "acknowledge",
+                                        explanation: name + "\n" + (row["time"] ?? "") + "\nこの操作では予定を登録・削除しません。")
+                }
+            } else if ["duplicate", "conflict"].contains(entry.status) {
                 Text("上書きを防ぐため操作を停止しました。標準カレンダーで確認してください。").font(.footnote)
             } else {
                 HStack {
@@ -283,7 +295,7 @@ private struct QueueView: View {
         let pending = inbox.remaining
         let shown = inbox.drafts.ids.union(pending.compactMap { $0.first?.eventKey })
         let other = inbox.pending.filter { !shown.contains($0.first?.eventKey ?? "") }
-        let changes = inbox.rows.filter { ["changed", "missing", "conflict"].contains($0.status) }.count
+        let changes = inbox.rows.filter { ["changed", "missing", "conflict", "duplicate", "unresolved"].contains($0.status) }.count
         ScrollView {
             VStack(spacing: 20) {
                 if inbox.targets.count < inbox.settings.targets.count {

@@ -10,6 +10,7 @@ struct AgendaView: View {
 
     @Environment(\.calendar) private var calendar
     @Environment(\.scenePhase) private var scenePhase
+    @State private var focusedEvent: EKEvent?
     @State private var details = false
     @State private var date = Date()
     @State private var query = ""
@@ -89,7 +90,13 @@ struct AgendaView: View {
             }
         }
         .sheet(isPresented: $details) {
-            ScrollView { daySection(calendar.startOfDay(for: date)).padding() }
+            ScrollViewReader { proxy in
+                ScrollView { daySection(calendar.startOfDay(for: date)).padding() }
+                    .onAppear {
+                        if let focusedEvent { proxy.scrollTo(focusedEvent, anchor: .center) }
+                    }
+            }
+                .onDisappear { focusedEvent = nil }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
                 .sheet(item: $editor, onDismiss: load) { session in editView(session) }
@@ -130,7 +137,8 @@ struct AgendaView: View {
         calendar.component(.hour, from: time) * 60 + calendar.component(.minute, from: time)
     }
 
-    private func open(_ day: Date) {
+    private func open(_ day: Date, event: EKEvent? = nil) {
+        focusedEvent = event
         date = day
         details = true
     }
@@ -186,7 +194,7 @@ struct AgendaView: View {
                 ForEach(slots) { slot in
                     let event = items[slot.id]
                     let width = geo.size.width / CGFloat(slot.lanes)
-                    Button { open(day) } label: {
+                    Button { open(day, event: event) } label: {
                         Text(event.title ?? "予定")
                             .font(.system(size: 11, weight: .medium))
                             .multilineTextAlignment(.leading)
@@ -241,15 +249,23 @@ struct AgendaView: View {
                     .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
             }
             ForEach(items, id: \.self) { event in
-                if event.calendar.calendarIdentifier == source.calendarIdentifier && source.allowsContentModifications {
-                    Button { editor = EditSession(event: event) } label: {
+                Group {
+                    if event.calendar.calendarIdentifier == source.calendarIdentifier && source.allowsContentModifications {
+                        Button { editor = EditSession(event: event) } label: {
+                            row(event, on: day)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("予定を編集")
+                    } else {
                         row(event, on: day)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("予定を編集")
-                } else {
-                    row(event, on: day)
                 }
+                .background {
+                    if details && event === focusedEvent {
+                        RoundedRectangle(cornerRadius: 12).fill(Color.iris.opacity(0.12)).padding(-4)
+                    }
+                }
+                .id(event)
             }
         }
         .padding(.vertical, 14)

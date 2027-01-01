@@ -161,3 +161,180 @@ final class PreferenceSaveTests: XCTestCase {
         XCTAssertEqual(saved.preferences?[digest("personal", "friends", "dinner")], "busy")
     }
 }
+
+final class ShareJournalTests: XCTestCase {
+    enum Fault: Error { case storage }
+
+    private func record(_ id: String, in settings: inout Settings) {
+        settings.links[id] = Link(source: "me", target: "family", original: id, start: .now,
+                                  end: .now, mode: "busy", revision: "r", copyID: "copy-" + id, fingerprint: "stamp")
+    }
+
+    func testWriteCannotStartWithoutDurableMarker() {
+        XCTAssertThrowsError(try Settings().commitCreation(id: "a", persist: { _ in throw Fault.storage }) { _ in
+            XCTFail("EventKit must not be called")
+        })
+    }
+
+    func testPartialBatchSurvivesRestartAndDelayedSync() throws {
+        var file = Data()
+        var writes = [String]()
+        let encode: (Settings) throws -> Void = { file = try JSONEncoder().encode($0) }
+        let first = try Settings().commitCreation(id: "a", persist: encode) { state in
+            writes.append("a")
+            record("a", in: &state)
+        }
+        XCTAssertThrowsError(try first.commitCreation(id: "b", persist: { state in
+            if state.links["b"] != nil { throw Fault.storage }
+            try encode(state)
+        }) { state in
+            writes.append("b")
+            record("b", in: &state)
+        })
+        let restored = try JSONDecoder().decode(Settings.self, from: file)
+        XCTAssertEqual(restored.links["a"]?.copyID, "copy-a")
+        XCTAssertEqual(restored.creationStatus(id: "b", otherwise: "new"), "unresolved")
+        XCTAssertEqual(restored.creationStatus(id: "b", otherwise: "duplicate"), "duplicate")
+        XCTAssertEqual(restored.creationStatus(id: "c", otherwise: "new"), "new")
+        for id in ["a", "b"] {
+            XCTAssertThrowsError(try restored.commitCreation(id: id, persist: encode) { _ in writes.append(id) })
+        }
+        XCTAssertEqual(writes, ["a", "b"])
+        XCTAssertTrue(SharePolicy.swipe(right: true, status: "unresolved").isEmpty)
+        XCTAssertFalse(SharePolicy.allows("private", status: "unresolved"))
+    }
+
+    func testUncertainEventKitResultKeepsMarker() {
+        var disk = Settings()
+        XCTAssertThrowsError(try Settings().commitCreation(id: "a", persist: { disk = $0 }) { _ in throw Fault.storage })
+        XCTAssertEqual(disk.pendingCreates, ["a"])
+        XCTAssertThrowsError(try Settings().commitCreation(id: "b", persist: { disk = $0 }) { _ in })
+        XCTAssertEqual(disk.pendingCreates, ["b"])
+    }
+}
+
+final class ShareHistoryTests: XCTestCase {
+    func testStaleOrUnreadableHistoryCannotBeOverwritten() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let history = ShareHistory(file: file)
+        XCTAssertThrowsError(try history.save(Settings()))
+        var settings = try history.load()
+        try history.save(settings)
+        let second = ShareHistory(file: file)
+        _ = try second.load()
+        settings.pendingCreates = ["pending"]
+        try history.save(settings)
+        XCTAssertThrowsError(try second.save(Settings()))
+        XCTAssertEqual(try second.load().pendingCreates, ["pending"])
+        let corrupt = Data("{".utf8)
+        try corrupt.write(to: file)
+        XCTAssertThrowsError(try history.load())
+        XCTAssertThrowsError(try history.save(Settings()))
+        XCTAssertEqual(try Data(contentsOf: file), corrupt)
+    }
+}
+
+#if targetEnvironment(simulator)
+import EventKit
+
+final class EventKitSharingTests: XCTestCase {
+    @MainActor func testBatchPrivacyAndRetry() throws {
+        try XCTSkipUnless(EKEventStore.authorizationStatus(for: .event) == .fullAccess,
+                          "Requires a simulator with calendar permission.")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let inbox = Inbox(historyFile: file)
+        let store = inbox.store
+        let local = try XCTUnwrap(store.sources.first { $0.sourceType == .local })
+        func makeCalendar() throws -> EKCalendar {
+            let list = EKCalendar(for: .event, eventStore: store)
+            list.title = "QA-" + UUID().uuidString
+            list.source = local
+            try store.saveCalendar(list, commit: true)
+            return list
+        }
+        let source = try makeCalendar()
+        defer { try? store.removeCalendar(source, commit: true) }
+        let target = try makeCalendar()
+        defer { try? store.removeCalendar(target, commit: true) }
+        let start = Calendar.current.startOfDay(for: Date()).addingTimeInterval(120000)
+        let actions = ["detail", "busy", "private"]
+        for (index, title) in actions.enumerated() {
+            let event = EKEvent(eventStore: store)
+            event.calendar = source
+            event.title = title
+            event.location = "Test location"
+            event.notes = "Private notes"
+            event.startDate = start.addingTimeInterval(Double(index) * 3600)
+            event.endDate = event.startDate.addingTimeInterval(1800)
+            try store.save(event, span: .thisEvent)
+        }
+        inbox.refresh()
+        inbox.settings.source = source.calendarIdentifier
+        inbox.settings.targets = [target.calendarIdentifier]
+        try inbox.save()
+        inbox.refresh()
+        XCTAssertEqual(inbox.rows.count, 3)
+        for row in inbox.rows {
+            let action = try XCTUnwrap(row.original?.title)
+            inbox.drafts.stage(try XCTUnwrap(SortPreview.make([row], inbox: inbox, action: action)))
+        }
+        let draft = inbox.drafts
+        let fresh = EKEventStore()
+        func copies() throws -> [EKEvent] {
+            fresh.reset()
+            let list = try XCTUnwrap(fresh.calendar(withIdentifier: target.calendarIdentifier))
+            return fresh.events(matching: fresh.predicateForEvents(withStart: start, end: start.addingTimeInterval(14400), calendars: [list]))
+        }
+        XCTAssertTrue(try copies().isEmpty)
+        inbox.commitDrafts()
+        XCTAssertNil(inbox.error)
+        XCTAssertTrue(inbox.completed)
+        let events = try copies()
+        XCTAssertEqual(events.count, 2)
+        XCTAssertTrue(events.allSatisfy { $0.notes?.isEmpty != false })
+        XCTAssertEqual(events.first { $0.title == "detail" }?.location, "Test location")
+        XCTAssertNil(try XCTUnwrap(events.first { $0.title == "予定あり" }).location)
+        let restarted = Inbox(historyFile: file)
+        restarted.refresh()
+        XCTAssertEqual(Set(restarted.rows.map(\.status)), Set(actions))
+        restarted.drafts = draft
+        restarted.commitDrafts()
+        XCTAssertNotNil(restarted.error)
+        XCTAssertEqual(try copies().count, 2)
+
+        // A family member edits the shared copy while the confirmation is open.
+        let shared = try XCTUnwrap(restarted.rows.first { $0.status == "detail" })
+        let staleKey = shared.key
+        let external = fresh
+        let copyID = try XCTUnwrap(shared.copy?.calendarItemIdentifier)
+        let edited = try XCTUnwrap(external.calendarItem(withIdentifier: copyID) as? EKEvent)
+        edited.title = "Edited by family"
+        try external.save(edited, span: .thisEvent)
+        restarted.error = nil
+        restarted.apply(key: staleKey, action: "private")
+        XCTAssertNotNil(restarted.error)
+        XCTAssertTrue(try copies().contains { $0.title == "Edited by family" })
+        XCTAssertEqual(try copies().count, 2)
+        let afterEdit = restarted
+        afterEdit.store.reset()
+        afterEdit.refresh()
+        XCTAssertEqual(afterEdit.rows.first { $0.id == shared.id }?.status, "conflict")
+
+        // Reconstruct a crash after EventKit committed but before JSON was finalized.
+        let busy = try XCTUnwrap(afterEdit.rows.first { $0.status == "busy" })
+        afterEdit.settings.links.removeValue(forKey: busy.id)
+        afterEdit.settings.pendingCreates = [busy.id]
+        try afterEdit.save()
+        let recovered = restarted
+        recovered.refresh()
+        let duplicate = try XCTUnwrap(recovered.rows.first { $0.id == busy.id })
+        XCTAssertEqual(duplicate.status, "duplicate")
+        recovered.acknowledgeAbsentCopy(key: duplicate.key)
+        XCTAssertTrue(recovered.settings.pendingCreates?.contains(busy.id) == true)
+        recovered.apply(key: duplicate.key, action: "busy")
+        XCTAssertEqual(try copies().count, 2)
+    }
+}
+#endif

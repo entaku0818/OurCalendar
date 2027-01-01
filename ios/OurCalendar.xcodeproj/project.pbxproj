@@ -20,6 +20,7 @@
 		CF14C97A4759F0360E7DB85F /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = 1E71CDE12A2F087F50CD7527 /* RevenueCat */; };
 		D09CD453F454E2CC147145DB /* Recommendation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A95EB669A1D4C88C98E26FD /* Recommendation.swift */; };
 		E6B3C712E3B699FFF571060C /* AgendaIndexTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32E833F380F2867C034388EC /* AgendaIndexTests.swift */; };
+		F72A5FEF6116B002FA13ABAF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7FDEEF8171D9003094AD60D5 /* Assets.xcassets */; };
 		FAE7CDAFE1731FC0935EA16A /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = E105B0FC33710AB0A729D924 /* App.swift */; };
 /* End PBXBuildFile section */
 
@@ -42,6 +43,7 @@
 		609EBA4979CA9CB5BA478DC7 /* AgendaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaView.swift; sourceTree = "<group>"; };
 		7708CEA1E8F3C8502E3A754A /* LocalClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalClassifier.swift; sourceTree = "<group>"; };
 		7FDC07D124F39105506AFDF2 /* Premium.storekit */ = {isa = PBXFileReference; path = Premium.storekit; sourceTree = "<group>"; };
+		7FDEEF8171D9003094AD60D5 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		9A95EB669A1D4C88C98E26FD /* Recommendation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recommendation.swift; sourceTree = "<group>"; };
 		9BEB37767ED58C8E3C5686CE /* PremiumTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumTests.swift; sourceTree = "<group>"; };
 		CBC19A137098752443ABE7E3 /* OurCalendar.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OurCalendar.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -106,6 +108,7 @@
 				D57AFBE4011D53E0A0C59C79 /* AgendaIndex.swift */,
 				609EBA4979CA9CB5BA478DC7 /* AgendaView.swift */,
 				E105B0FC33710AB0A729D924 /* App.swift */,
+				7FDEEF8171D9003094AD60D5 /* Assets.xcassets */,
 				EBCAD99888F94A6D590EA95C /* CardDesign.swift */,
 				E4A470E3953D21FE418C8D02 /* Inbox.swift */,
 				7708CEA1E8F3C8502E3A754A /* LocalClassifier.swift */,
@@ -143,6 +146,7 @@
 			buildConfigurationList = 07A72EAA702BC8FF431A0A84 /* Build configuration list for PBXNativeTarget "OurCalendar" */;
 			buildPhases = (
 				860A220F8F86D6A99397B7FA /* Sources */,
+				76DEA101C462D1419CA09E6C /* Resources */,
 				9897FDD9AAAE713321D0445B /* Frameworks */,
 			);
 			buildRules = (
@@ -197,6 +201,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				73C4A526A77A06592A7001FC /* Premium.storekit in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		76DEA101C462D1419CA09E6C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F72A5FEF6116B002FA13ABAF /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -323,11 +335,12 @@
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "選択した個人予定を読み、指定した共有カレンダーにコピー・更新・削除します。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.entaku.ourcalendar;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -360,11 +373,12 @@
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "選択した個人予定を読み、指定した共有カレンダーにコピー・更新・削除します。";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.entaku.ourcalendar;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
