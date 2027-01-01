@@ -58,7 +58,7 @@ struct AgendaView: View {
             weekHeader
             if query.isEmpty {
                 if grouped.values.joined().contains(where: { $0.isAllDay }) { allDay }
-                timeline
+                timeline.simultaneousGesture(weekSwipe)
             } else {
                 ScrollView {
                     if grouped.isEmpty { Text("一致する予定はありません").padding() }
@@ -77,7 +77,7 @@ struct AgendaView: View {
                 HStack(spacing: 0) {
                     jump(-1)
                     VStack(spacing: 1) {
-                        Text(interval.start, format: .dateTime.year())
+                        Text(weekYear)
                             .font(.caption2).foregroundStyle(.secondary)
                         Text(weekTitle).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.7)
                     }
@@ -121,6 +121,12 @@ struct AgendaView: View {
             if action != .canceled { onChange() }
         }
         .interactiveDismissDisabled()
+    }
+
+    private var weekYear: String {
+        let first = calendar.component(.year, from: interval.start)
+        let last = calendar.component(.year, from: days.last ?? interval.start)
+        return first == last ? "\(first)年" : "\(first) – \(last)年"
     }
 
     private var weekTitle: String {
@@ -195,15 +201,23 @@ struct AgendaView: View {
                     let event = items[slot.id]
                     let width = geo.size.width / CGFloat(slot.lanes)
                     Button { open(day, event: event) } label: {
-                        Text(event.title ?? "予定")
-                            .font(.system(size: 11, weight: .medium))
-                            .multilineTextAlignment(.leading)
-                            .padding(2)
+                        VStack(alignment: .leading, spacing: 1) {
+                            if width >= 39 && slot.end - slot.start >= 38 {
+                                Text(String(format: "%d:%02d", slot.start / 60, slot.start % 60))
+                                    .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                                    .lineLimit(1).minimumScaleFactor(0.8)
+                            }
+                            Text(event.title ?? "予定")
+                                .font(.system(size: 11, weight: .medium))
+                                .multilineTextAlignment(.leading)
+                        }
+                            .padding(.leading, 4).padding(.trailing, 1).padding(.vertical, 2)
                             .frame(width: max(1, width - 2), height: max(1, CGFloat(slot.end - slot.start) * hour / 60 - 1), alignment: .topLeading)
                             .background(tint(event).opacity(0.23))
                             .overlay(alignment: .leading) { Rectangle().fill(tint(event)).frame(width: 2) }
                             .clipShape(RoundedRectangle(cornerRadius: 4))
                     }.buttonStyle(.plain)
+                    .accessibilityLabel(Text(event.title ?? "予定"))
                     .accessibilityValue(Text(event.startDate..<max(event.endDate, event.startDate), format: .interval.hour().minute()))
                     .offset(x: width * CGFloat(slot.lane) + 1, y: CGFloat(slot.start) * hour / 60)
                 }
@@ -224,13 +238,17 @@ struct AgendaView: View {
         .dynamicTypeSize(...DynamicTypeSize.large)
         .overlay(alignment: .bottom) { Divider() }
         .contentShape(Rectangle())
-        .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { gesture in
+        .simultaneousGesture(weekSwipe)
+        .buttonStyle(.plain)
+    }
+
+    private var weekSwipe: some Gesture {
+        DragGesture(minimumDistance: 30).onEnded { gesture in
             let delta = gesture.translation
             if abs(delta.width) > max(55, abs(delta.height) * 2) {
                 move(delta.width < 0 ? 1 : -1)
             }
-        })
-        .buttonStyle(.plain)
+        }
     }
 
     private func daySection(_ day: Date) -> some View {

@@ -26,6 +26,14 @@ final class AgendaIndexTests: XCTestCase {
 }
 
 extension AgendaIndexTests {
+    func testLastMinuteRemindersStayVisibleWithoutCoveringEarlierEvents() {
+        let slots = HourSlot.layout([(1380, 1430), (1439, 1439), (1439, 1440)])
+        XCTAssertEqual(slots.map(\.lanes), [3, 3, 3])
+        XCTAssertEqual(slots.map(\.lane), [0, 1, 2])
+        XCTAssertEqual(slots.last?.start, 1422)
+        XCTAssertEqual(slots.last?.end, 1440)
+    }
+
     func testOverlappingHoursAndAdjacentEvents() {
         let slots = HourSlot.layout([(540, 600), (570, 630), (600, 625), (630, 690)])
         XCTAssertEqual(slots.map(\.lane), [0, 1, 0, 0])

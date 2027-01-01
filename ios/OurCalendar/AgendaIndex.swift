@@ -31,7 +31,10 @@ struct HourSlot: Identifiable {
         var ends = [Int]()
         var first = 0
         for index in spans.indices.sorted(by: { spans[$0].0 < spans[$1].0 }) {
-            let (start, finish) = spans[index]
+            // Keep even a 23:59 reminder visible and include its full display
+            // height in overlap calculations. The event itself keeps its real time.
+            let (minute, finish) = spans[index]
+            let start = min(minute, 1440 - 18)
             let end = min(1440, max(start + 18, finish))
             if ends.allSatisfy({ $0 <= start }) {
                 for i in first..<slots.count { slots[i].lanes = ends.count }

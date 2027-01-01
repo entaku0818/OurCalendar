@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0ACA9541822A63AF48AD2CD2 /* AgendaRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D37E9B9C412353F3AA25F03A /* AgendaRenderTests.swift */; };
 		13854D158A7ED3F655EF6B5E /* LocalClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7708CEA1E8F3C8502E3A754A /* LocalClassifier.swift */; };
 		1FE6388BACAD3DB3894277BC /* AgendaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 609EBA4979CA9CB5BA478DC7 /* AgendaView.swift */; };
 		209149F4289C2EDB6B2A3474 /* PremiumTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BEB37767ED58C8E3C5686CE /* PremiumTests.swift */; };
@@ -47,6 +48,7 @@
 		9A95EB669A1D4C88C98E26FD /* Recommendation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recommendation.swift; sourceTree = "<group>"; };
 		9BEB37767ED58C8E3C5686CE /* PremiumTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumTests.swift; sourceTree = "<group>"; };
 		CBC19A137098752443ABE7E3 /* OurCalendar.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OurCalendar.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D37E9B9C412353F3AA25F03A /* AgendaRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaRenderTests.swift; sourceTree = "<group>"; };
 		D57AFBE4011D53E0A0C59C79 /* AgendaIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaIndex.swift; sourceTree = "<group>"; };
 		E105B0FC33710AB0A729D924 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		E4A470E3953D21FE418C8D02 /* Inbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inbox.swift; sourceTree = "<group>"; };
@@ -86,6 +88,7 @@
 			isa = PBXGroup;
 			children = (
 				32E833F380F2867C034388EC /* AgendaIndexTests.swift */,
+				D37E9B9C412353F3AA25F03A /* AgendaRenderTests.swift */,
 				148149600DFDD0F28A19785A /* PolicyTests.swift */,
 				9BEB37767ED58C8E3C5686CE /* PremiumTests.swift */,
 			);
@@ -220,6 +223,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E6B3C712E3B699FFF571060C /* AgendaIndexTests.swift in Sources */,
+				0ACA9541822A63AF48AD2CD2 /* AgendaRenderTests.swift in Sources */,
 				C40C498EE5973C46C528A6EC /* PolicyTests.swift in Sources */,
 				209149F4289C2EDB6B2A3474 /* PremiumTests.swift in Sources */,
 			);
